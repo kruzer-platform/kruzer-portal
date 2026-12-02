@@ -8,7 +8,10 @@ app:
 
 backend:
   baseUrl: ${PORTAL_BASE_URL}
-  listen: ':7007'
+  # An object, not ':7007': the Backstage Helm chart sets APP_CONFIG_backend_listen_port,
+  # and a string here conflicts with that object at startup.
+  listen:
+    port: 7007
   database:
     client: pg
     connection:
