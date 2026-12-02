@@ -20,18 +20,59 @@ backend:
       user: ${POSTGRES_USER}
       password: ${POSTGRES_PASSWORD}
 
+# GitHub through the organization's GitHub App (kruzer-platform plan §7): the catalog
+# reads repos with it and, from T19, the scaffolder creates them with it.
+integrations:
+  github:
+    - host: github.com
+      apps:
+        - appId: ${GITHUB_APP_ID}
+          privateKey: ${GITHUB_APP_PRIVATE_KEY}
+          clientId: ${GITHUB_APP_CLIENT_ID}
+          # Required by the config schema, used only when the App acts on behalf of a
+          # user. Kruzer only uses installation tokens (App ID + private key).
+          clientSecret: not-used-installation-tokens-only
+          allowedInstallationOwners:
+            - ${KRUZER_GITHUB_ORG}
+
 auth:
   environment: production
-  # No guest sign-in outside development. GitHub sign-in comes in T14.
-  providers: {}
+  # GitHub sign-in (OAuth App). Only people with a User entity whose name equals their
+  # GitHub username can sign in (catalog/org.yaml). No guest outside development.
+  providers:
+    github:
+      production:
+        clientId: ${AUTH_GITHUB_CLIENT_ID}
+        clientSecret: ${AUTH_GITHUB_CLIENT_SECRET}
+        signIn:
+          resolvers:
+            - resolver: usernameMatchingUserEntityName
 
 catalog:
-  # Replaces the locations of app-config.yaml. Paths are relative to the working
-  # directory of the image (/app).
+  # Every repo of the organization with a catalog-info.yaml at the root of main.
+  providers:
+    github:
+      kruzer:
+        organization: ${KRUZER_GITHUB_ORG}
+        catalogPath: /catalog-info.yaml
+        filters:
+          branch: main
+        schedule:
+          frequency: { minutes: 5 }
+          timeout: { minutes: 3 }
+  # Replaces the locations of app-config.yaml. Repos (including this one) come from the
+  # provider above; people, teams and systems from this file in the image (/app).
   locations:
     - type: file
       target: ./catalog/org.yaml
       rules:
         - allow: [User, Group, System]
-    - type: file
-      target: ./catalog-info.yaml
+
+# TechDocs built inside the portal: mkdocs comes with the image, the site is stored on
+# the pod's filesystem and rebuilt on demand after a restart (plan §8).
+techdocs:
+  builder: local
+  generator:
+    runIn: local
+  publisher:
+    type: local
