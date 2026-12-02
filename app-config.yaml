@@ -1,5 +1,5 @@
 app:
-  title: Scaffolded Backstage App
+  title: Kruzer
   baseUrl: http://localhost:3000
 
   # Discover the frontend plugins listed in packages/app/package.json, except Roadie's
@@ -9,51 +9,19 @@ app:
       - '@roadiehq/backstage-plugin-argo-cd'
 
   extensions:
-    # Default landing page configuration.
-    # The catalog is mounted at /catalog by default but is overridden here to
-    # serve as the root page. To switch to the Home page, comment out the
-    # catalog path override and uncomment the path override under page:home below.
-    - page:catalog:
-        config:
-          path: /
+    # Landing page: the Kruzer home (links to the platform tools); the catalog stays
+    # at its default path, /catalog.
 
     # Visit tracking records which pages users navigate to and is disabled by default.
     # Enable it to populate the Most Visited and Recently Visited widgets on the Home page.
     # Visit data is stored via UserSettings storage if available, otherwise browser localStorage.
     # - api:home/visits: true
     # - app-root-element:home/visit-listener: true
-    - home-page-widget:home/toolkit:
-        config:
-          tools:
-            - url: https://backstage.io/docs
-              label: Docs
-              icon: docs
-            - url: https://github.com/backstage/backstage
-              label: GitHub
-              icon: github
-            - url: https://github.com/backstage/backstage/blob/master/CONTRIBUTING.md
-              label: Contributing
-              icon: docs
-            - url: https://backstage.io/plugins
-              label: Plugins Directory
-              icon: kind:component
-            - url: https://github.com/backstage/backstage/issues/new/choose
-              label: Submit New Issue
-              icon: github
-    - home-page-widget:home/world-clock:
-        config:
-          clockConfigs:
-            - label: NYC
-              timeZone: America/New_York
-            - label: UTC
-              timeZone: UTC
-            - label: STO
-              timeZone: Europe/Stockholm
-            - label: TYO
-              timeZone: Asia/Tokyo
     - page:home:
         config:
-          # path: /
+          path: /
+          # Search, the Kruzer widget (links to the platform tools, from kruzer.links.*)
+          # and the user's starred entities.
           defaultConfig:
             - component: HomePageSearchBar
               column: 0
@@ -61,44 +29,19 @@ app:
               width: 12
               height: 2
               deletable: false
-            - component: GettingStarted
+            - component: PlatformLinks
               column: 0
-              row: 1
-              width: 4
-              height: 11
+              row: 2
+              width: 7
+              height: 9
             - component: HomePageStarredEntities
-              column: 4
+              column: 7
               row: 2
-              width: 4
-              height: 4
-            - component: HomePageRandomJoke
-              column: 8
-              row: 2
-              width: 4
-              height: 4
-            - component: HomePageToolkit
-              column: 4
-              row: 6
-              width: 4
-              height: 3
-            - component: HomePageWorldClock
-              column: 8
-              row: 6
-              width: 4
-              height: 3
-            - component: HomePageMostVisited
-              column: 4
-              row: 9
-              width: 4
-              height: 4
-            - component: HomePageRecentlyVisited
-              column: 8
-              row: 9
-              width: 4
-              height: 4
+              width: 5
+              height: 5
 
 organization:
-  name: My Company
+  name: Kruzer
 
 backend:
   # Used for enabling authentication, secret is shared by all backend plugins
