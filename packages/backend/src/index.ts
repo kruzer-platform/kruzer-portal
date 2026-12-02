@@ -69,6 +69,10 @@ backend.add(import('@roadiehq/backstage-plugin-argo-cd-backend'));
 // user settings plugin
 backend.add(import('@backstage/plugin-user-settings-backend'));
 
+// signals: live updates from backend to frontend. The user-settings storage of the
+// frontend (core.storage) depends on it, so it is required, not optional.
+backend.add(import('@backstage/plugin-signals-backend'));
+
 // mcp actions plugin
 backend.add(import('@backstage/plugin-mcp-actions-backend'));
 
