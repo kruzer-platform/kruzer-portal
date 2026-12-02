@@ -197,6 +197,10 @@ catalog:
       target: ../../catalog/org.yaml
       rules:
         - allow: [User, Group, System]
+    - type: file
+      target: ../../templates/go-service/template.yaml
+      rules:
+        - allow: [Template]
     # This repo itself.
     - type: file
       target: ../../catalog-info.yaml
