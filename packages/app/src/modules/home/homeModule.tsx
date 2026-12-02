@@ -1,52 +1,65 @@
+import { configApiRef, useApi } from '@backstage/core-plugin-api';
+import { MarkdownContent } from '@backstage/core-components';
 import { createFrontendModule } from '@backstage/frontend-plugin-api';
 import { HomePageWidgetBlueprint } from '@backstage/plugin-home-react/alpha';
-import { MarkdownContent } from '@backstage/core-components';
 
-const content = `
-## Welcome to Backstage! 👋
+// Links to the platform's tools. The URLs come from config (kruzer.links.*), set per
+// environment by kruzer-platform; a link without a URL is not shown.
+const tools = [
+  {
+    key: 'argocd',
+    title: 'Argo CD',
+    what: 'deployments: what runs where, and its sync status',
+  },
+  {
+    key: 'grafana',
+    title: 'Grafana',
+    what: 'metrics and dashboards of the cluster and the services',
+  },
+  { key: 'openbao', title: 'OpenBao', what: 'secrets backend (platform team)' },
+];
 
-Backstage is your developer portal — a single place to manage all your
-software, services, and documentation.
+const PlatformLinks = () => {
+  const config = useApi(configApiRef);
+  const lines = tools
+    .map(t => ({
+      ...t,
+      url: config.getOptionalString(`kruzer.links.${t.key}`),
+    }))
+    .filter(t => t.url)
+    .map(t => `- **[${t.title}](${t.url})**: ${t.what}`);
+  const content = `
+Kruzer is an AI software factory: people and agents build, deploy and operate
+software through the same path.
 
-### Quick Start
+### Platform tools
 
-- **Explore the catalog** — Browse all your organization's software in
-  the [Software Catalog](/catalog)
-- **Create something new** — Use a [Software Template](/create) to
-  scaffold a new project in minutes
-- **Read the docs** — Find technical documentation for any service
-  right from its catalog page
+${
+  lines.length
+    ? lines.join('\n')
+    : '_No tool links configured in this environment._'
+}
 
-### Helpful Links
+### Start here
 
-- [Backstage Documentation](https://backstage.io/docs)
-- [Customizing Your Homepage](https://backstage.io/docs/getting-started/homepage)
-- [Adding Plugins](https://backstage.io/docs/plugins)
-- [Contributing](https://github.com/backstage/backstage/blob/master/CONTRIBUTING.md)
-
-### How to Edit This Card
-
-This widget is defined in \`packages/app/src/modules/home/homeModule.tsx\`.
-You can update the markdown content there to welcome your team with
-your own links and getting started tips.
-
-To remove this card entirely, delete the getting started widget and
-remove it from the home module's extensions array in this file.
+- **[Catalog](/catalog)**: every service, its owner, docs, pods and deploy status.
+- **[Create](/create)**: new services from the platform's templates.
+- **[Docs](/docs)**: TechDocs of every repo.
 `;
+  return <MarkdownContent content={content} />;
+};
 
-const gettingStartedWidget = HomePageWidgetBlueprint.make({
-  name: 'getting-started',
+const platformLinksWidget = HomePageWidgetBlueprint.make({
+  name: 'platform-links',
   params: {
-    name: 'GettingStarted',
-    title: 'Getting Started',
-    description: 'Tips and links to help you get started with Backstage',
-    components: async () => ({
-      Content: () => <MarkdownContent content={content} />,
-    }),
+    name: 'PlatformLinks',
+    title: 'Kruzer',
+    description: 'Links to the platform tools and where to start',
+    components: async () => ({ Content: PlatformLinks }),
   },
 });
 
 export const homeModule = createFrontendModule({
   pluginId: 'home',
-  extensions: [gettingStartedWidget],
+  extensions: [platformLinksWidget],
 });
