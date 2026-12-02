@@ -1,0 +1,112 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: go-service
+  title: Go service
+  description: >-
+    An agent-ready Go HTTP service: tests and a single verification command, AGENTS.md,
+    CI that publishes a multi-arch image to GHCR, hardened Kubernetes manifests deployed
+    by Argo CD, Prometheus metrics, and an optional MCP endpoint for agents.
+  tags:
+    - go
+    - service
+    - recommended
+spec:
+  owner: group:platform
+  type: service
+
+  parameters:
+    - title: The service
+      required: [name, description, owner]
+      properties:
+        name:
+          title: Name
+          type: string
+          description: >-
+            Repo, Kubernetes namespace and hostname: lowercase letters, digits and
+            hyphens, starting with a letter (3 to 40 characters).
+          pattern: '^[a-z][a-z0-9-]{1,38}[a-z0-9]$'
+          ui:autofocus: true
+        description:
+          title: Description
+          type: string
+          description: One sentence about what it does.
+        owner:
+          title: Owner
+          type: string
+          default: group:platform
+          ui:field: OwnerPicker
+          ui:options:
+            catalogFilter:
+              kind: [Group, User]
+    - title: Options
+      properties:
+        visibility:
+          title: Repository visibility
+          type: string
+          enum: [public, private]
+          default: public
+          description: >-
+            Public by default. On GitHub's Free plan a private repo cannot protect main
+            and has a limited quota of Actions minutes (see the template docs).
+        withMcp:
+          title: Embedded MCP endpoint (/mcp)
+          type: boolean
+          default: false
+          description: Tools that let agents use this service, next to its HTTP API.
+        # The GitHub organization. Templates cannot read the portal's config, so it is
+        # declared once here (kruzer-platform defines it in clusters/<env>/values.yaml).
+        org:
+          type: string
+          default: kruzer-platform
+          ui:widget: hidden
+
+  steps:
+    - id: fetch
+      name: Render the skeleton
+      action: fetch:template
+      input:
+        url: ./skeleton
+        # Files without service-specific values, copied as they are. The CI workflow
+        # must not be templated: it uses ${{ }} expressions of GitHub Actions.
+        copyWithoutTemplating:
+          - .github/workflows/ci.yml
+          - .githooks/pre-commit
+          - .golangci.yml
+          - Dockerfile
+          - .dockerignore
+        values:
+          name: ${{ parameters.name }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          org: ${{ parameters.org }}
+          withMcp: ${{ parameters.withMcp }}
+
+    - id: publish
+      name: Create the repo (GitHub App)
+      action: publish:github
+      input:
+        repoUrl: github.com?owner=${{ parameters.org }}&repo=${{ parameters.name }}
+        description: ${{ parameters.description }}
+        repoVisibility: ${{ parameters.visibility }}
+        defaultBranch: main
+        # The platform's ApplicationSet deploys every repo with this topic.
+        topics: [kruzer-service]
+        # The service's CI commits the new image tag to main (kruzer-platform plan D4).
+        protectDefaultBranch: false
+        gitCommitMessage: 'feat: initial commit from the Kruzer Go service template'
+
+    - id: register
+      name: Register in the catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps.publish.output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
+
+  output:
+    links:
+      - title: Repository
+        url: ${{ steps.publish.output.remoteUrl }}
+      - title: Open in the catalog
+        icon: catalog
+        entityRef: ${{ steps.register.output.entityRef }}

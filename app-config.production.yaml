@@ -80,6 +80,11 @@ catalog:
       target: ./catalog/org.yaml
       rules:
         - allow: [User, Group, System]
+    # Service templates, from the image (their skeleton is read from disk too).
+    - type: file
+      target: ./templates/go-service/template.yaml
+      rules:
+        - allow: [Template]
 
 # TechDocs built inside the portal: mkdocs comes with the image, the site is stored on
 # the pod's filesystem and rebuilt on demand after a restart (plan §8).

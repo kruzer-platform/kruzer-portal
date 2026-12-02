@@ -1,0 +1,21 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ${{ values.name }}
+  description: ${{ values.description }}
+  annotations:
+    github.com/project-slug: ${{ values.org }}/${{ values.name }}
+    backstage.io/techdocs-ref: dir:.
+    # Where it runs: Argo CD app, Kubernetes namespace and pods (platform conventions).
+    argocd/app-name: ${{ values.name }}
+    backstage.io/kubernetes-namespace: ${{ values.name }}
+    backstage.io/kubernetes-label-selector: app.kubernetes.io/name=${{ values.name }}
+  tags:
+    - go
+    - http
+{% if values.withMcp %}    - mcp
+{% endif %}spec:
+  type: service
+  lifecycle: experimental
+  owner: ${{ values.owner }}
+  system: kruzer

@@ -1,0 +1,13 @@
+# Everything that does not depend on the environment. Overlays (deploy/overlays/<env>)
+# only hold the differences: image tag, replicas, resources. The namespace and the
+# Ingress host are set by the platform (the ApplicationSet of each cluster).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+  - servicemonitor.yaml
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: kruzer

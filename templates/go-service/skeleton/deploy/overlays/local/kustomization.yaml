@@ -1,0 +1,10 @@
+# Environment "local" (the platform's local cluster). CI sets newTag to the commit it
+# just built; do not edit it by hand. To run in another environment, add
+# deploy/overlays/<env> (see AGENTS.md).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+images:
+  - name: ghcr.io/${{ values.org }}/${{ values.name }}
+    newTag: initial

@@ -1,0 +1,5 @@
+# gitleaks: the default rules. Add project-specific rules here if needed.
+title = "${{ values.name }}"
+
+[extend]
+useDefault = true
