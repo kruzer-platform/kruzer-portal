@@ -1,0 +1,14 @@
+# kruzer-portal entry point. The app itself is driven by yarn (see README).
+.DEFAULT_GOAL := help
+.PHONY: help hooks scan
+
+help: ## Show available targets
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
+
+hooks: ## Enable the git hooks (gitleaks on commit, no direct push to main)
+	@git config core.hooksPath .githooks
+	@echo "hooks enabled: .githooks/pre-commit (gitleaks), .githooks/pre-push (no push to main)"
+
+scan: ## Scan the whole Git history and the working tree for secrets (gitleaks)
+	@gitleaks git --redact --no-banner --config .gitleaks.toml --exit-code 1 .
+	@gitleaks dir --redact --no-banner --config .gitleaks.toml --exit-code 1 .
