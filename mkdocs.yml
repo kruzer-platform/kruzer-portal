@@ -1,0 +1,7 @@
+site_name: kruzer-portal
+site_description: The Kruzer portal (Backstage)
+repo_url: https://github.com/kruzer-platform/kruzer-portal
+nav:
+  - Overview: index.md
+plugins:
+  - techdocs-core

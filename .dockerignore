@@ -1,0 +1,18 @@
+# Build context of the multi-stage Dockerfile (the whole repo builds inside Docker).
+.git
+.github
+node_modules
+packages/*/node_modules
+plugins/*/node_modules
+packages/*/dist
+plugins/*/dist
+dist-types
+.yarn/cache
+.yarn/install-state.gz
+coverage
+site
+*.local.yaml
+.env
+.env.*
+*.pem
+*.key

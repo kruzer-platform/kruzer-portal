@@ -1,0 +1,28 @@
+# People, teams and systems of Kruzer. One user in phase 1; Keycloak brings the rest
+# (phase 4). The User name must equal the GitHub username: GitHub sign-in resolves a
+# person by it (usernameMatchingUserEntityName).
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: devjuank
+spec:
+  profile:
+    displayName: Juank
+  memberOf: [platform]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: platform
+  description: Owns the Kruzer platform and, by default, the services created from its templates.
+spec:
+  type: team
+  children: []
+---
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: kruzer
+  description: Kruzer, the AI software factory.
+spec:
+  owner: group:platform
