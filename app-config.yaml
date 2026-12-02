@@ -2,8 +2,11 @@ app:
   title: Scaffolded Backstage App
   baseUrl: http://localhost:3000
 
-  # Enable all packages by default, this will discover packages from packages/app/package.json
-  packages: all
+  # Discover the frontend plugins listed in packages/app/package.json, except Roadie's
+  # Argo CD plugin: it is loaded through the compatibility layer (modules/argocd).
+  packages:
+    exclude:
+      - '@roadiehq/backstage-plugin-argo-cd'
 
   extensions:
     # Default landing page configuration.
@@ -200,6 +203,14 @@ catalog:
 
 kubernetes:
   # see https://backstage.io/docs/features/kubernetes/configuration for kubernetes configuration options
+  # Clusters are configured in app-config.production.yaml (in-cluster service account).
+  serviceLocatorMethod:
+    type: multiTenant
+  clusterLocatorMethods: []
+
+# Argo CD instances are configured in app-config.production.yaml (read-only token).
+argocd:
+  appLocatorMethods: []
 
 # see https://backstage.io/docs/permissions/getting-started for more on the permission framework
 permission:

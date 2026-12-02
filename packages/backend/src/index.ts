@@ -35,6 +35,8 @@ backend.add(
 );
 // Discovers catalog-info.yaml in every repo of the organization (GitHub App).
 backend.add(import('@backstage/plugin-catalog-backend-module-github'));
+// Kruzer: Argo CD and Grafana links on the entities that declare their app/namespace.
+backend.add(import('@internal/plugin-catalog-backend-module-kruzer'));
 
 // See https://backstage.io/docs/features/software-catalog/configuration#subscribing-to-catalog-errors
 backend.add(import('@backstage/plugin-catalog-backend-module-logs'));
@@ -59,6 +61,10 @@ backend.add(import('@backstage/plugin-search-backend-module-techdocs'));
 
 // kubernetes plugin
 backend.add(import('@backstage/plugin-kubernetes-backend'));
+
+// Argo CD (Roadie): status of each entity's application, through our backend with the
+// read-only token of the "backstage" account (kruzer-platform T10).
+backend.add(import('@roadiehq/backstage-plugin-argo-cd-backend'));
 
 // user settings plugin
 backend.add(import('@backstage/plugin-user-settings-backend'));

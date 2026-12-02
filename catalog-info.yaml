@@ -6,6 +6,10 @@ metadata:
   annotations:
     github.com/project-slug: kruzer-platform/kruzer-portal
     backstage.io/techdocs-ref: dir:.
+    # Where it runs (Kubernetes and Argo CD plugins; Argo CD and Grafana links).
+    argocd/app-name: backstage
+    backstage.io/kubernetes-namespace: backstage
+    backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=backstage
 spec:
   type: website
   lifecycle: experimental

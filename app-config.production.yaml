@@ -12,6 +12,19 @@ backend:
   # and a string here conflicts with that object at startup.
   listen:
     port: 7007
+  # Static token for MCP clients and make verify (kruzer-platform plan D8): generated in
+  # OpenBao, never on disk. Read-only plugins for now; T22 adds the scaffolder and the
+  # Kruzer actions. Per-user OAuth for MCP (CIMD) comes with Keycloak (phase 4).
+  auth:
+    externalAccess:
+      - type: static
+        options:
+          token: ${MCP_TOKEN}
+          subject: mcp-static
+        accessRestrictions:
+          - plugin: catalog
+          - plugin: techdocs
+          - plugin: mcp-actions
   database:
     client: pg
     connection:
@@ -76,3 +89,35 @@ techdocs:
     runIn: local
   publisher:
     type: local
+
+# Kubernetes plugin: this cluster, read with the pod's own service account (read-only
+# ClusterRole backstage-read in kruzer-platform). Entities point to their resources with
+# backstage.io/kubernetes-namespace and backstage.io/kubernetes-label-selector (or -id).
+kubernetes:
+  serviceLocatorMethod:
+    type: multiTenant
+  clusterLocatorMethods:
+    - type: config
+      clusters:
+        - name: ${KRUZER_CLUSTER_NAME}
+          url: https://kubernetes.default.svc
+          authProvider: serviceAccount
+          caFilePath: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+
+# Argo CD plugin (Roadie): the backend reads the API of this cluster's Argo CD with the
+# read-only token; baseUrl is what the browser opens. Entities use argocd/app-name.
+argocd:
+  baseUrl: ${ARGOCD_URL}
+  appLocatorMethods:
+    - type: config
+      instances:
+        - name: local
+          url: ${ARGOCD_API_URL}
+          token: ${ARGOCD_TOKEN}
+
+# Links to the platform tools (home page) and the base URLs of the entity links.
+kruzer:
+  links:
+    argocd: ${ARGOCD_URL}
+    grafana: ${GRAFANA_URL}
+    openbao: ${OPENBAO_URL}

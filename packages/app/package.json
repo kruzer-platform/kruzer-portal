@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@backstage/cli": "^0.36.8",
+    "@backstage/core-compat-api": "^0.6.0",
     "@backstage/core-components": "^0.18.16",
     "@backstage/core-plugin-api": "^1.13.0",
     "@backstage/frontend-defaults": "^0.5.8",
@@ -28,6 +29,7 @@
     "@backstage/plugin-catalog": "^2.1.0",
     "@backstage/plugin-catalog-graph": "^0.6.10",
     "@backstage/plugin-catalog-import": "^0.13.20",
+    "@backstage/plugin-catalog-react": "^4.0.0",
     "@backstage/plugin-home": "^0.9.12",
     "@backstage/plugin-home-react": "^0.1.44",
     "@backstage/plugin-kubernetes": "^0.12.25",
@@ -40,6 +42,7 @@
     "@backstage/ui": "^0.20.0",
     "@material-ui/core": "^4.12.2",
     "@material-ui/icons": "^4.9.1",
+    "@roadiehq/backstage-plugin-argo-cd": "^2.13.1",
     "react": "^18.0.2",
     "react-dom": "^18.0.2",
     "react-router": "^6.30.2",
@@ -68,6 +71,8 @@
     ]
   },
   "files": [
-    "dist"
-  ]
+    "dist",
+    "config.d.ts"
+  ],
+  "configSchema": "config.d.ts"
 }
