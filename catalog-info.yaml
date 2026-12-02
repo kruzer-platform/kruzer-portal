@@ -1,0 +1,13 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: kruzer-portal
+  description: The Kruzer portal (Backstage) with the service templates and the platform MCP.
+  annotations:
+    github.com/project-slug: kruzer-platform/kruzer-portal
+    backstage.io/techdocs-ref: dir:.
+spec:
+  type: website
+  lifecycle: experimental
+  owner: group:platform
+  system: kruzer

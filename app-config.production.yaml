@@ -1,0 +1,34 @@
+# Configuration for the image running in the cluster (merged over app-config.yaml).
+# Everything that depends on the environment or is secret comes from environment
+# variables set by the Argo CD app in kruzer-platform; secret values arrive through
+# External Secrets. Nothing here is a value: only references (CLAUDE.md, security rule 1).
+
+app:
+  baseUrl: ${PORTAL_BASE_URL}          # e.g. http://portal.<domain>, from kruzer-platform
+
+backend:
+  baseUrl: ${PORTAL_BASE_URL}
+  listen: ':7007'
+  database:
+    client: pg
+    connection:
+      host: ${POSTGRES_HOST}
+      port: ${POSTGRES_PORT}
+      user: ${POSTGRES_USER}
+      password: ${POSTGRES_PASSWORD}
+
+auth:
+  environment: production
+  # No guest sign-in outside development. GitHub sign-in comes in T14.
+  providers: {}
+
+catalog:
+  # Replaces the locations of app-config.yaml. Paths are relative to the working
+  # directory of the image (/app).
+  locations:
+    - type: file
+      target: ./catalog/org.yaml
+      rules:
+        - allow: [User, Group, System]
+    - type: file
+      target: ./catalog-info.yaml
