@@ -63,6 +63,8 @@ COPY --from=prod-deps --chown=node:node /app ./
 COPY --from=build --chown=node:node /app/packages/backend/dist/bundle/ ./
 COPY --chown=node:node app-config.yaml app-config.production.yaml catalog-info.yaml mkdocs.yml ./
 COPY --chown=node:node catalog ./catalog
+# Service templates: their catalog location and skeleton are read from disk.
+COPY --chown=node:node templates ./templates
 COPY --chown=node:node docs ./docs
 
 EXPOSE 7007

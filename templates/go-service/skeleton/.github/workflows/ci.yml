@@ -1,0 +1,99 @@
+# Checks every PR and every push to main. On main it also publishes the image and points
+# the local overlay to it, so Argo CD deploys it (no one edits the tag by hand).
+# GitHub-hosted runners only; pull_request_target is forbidden. Actions pinned by SHA,
+# tools pinned by version and checksum.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # PRs: a new push cancels the previous run. main: runs queue, so tag bumps never race.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GITLEAKS_VERSION: 8.30.1
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  gitleaks:
+    name: Secret scan (full history)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks
+        run: |
+          curl -sSfLo gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks && sudo mv gitleaks /usr/local/bin/ && rm gitleaks.tar.gz
+      - name: Scan the whole history
+        run: gitleaks git --redact --no-banner --config .gitleaks.toml --exit-code 1 .
+
+  verify:
+    name: make verify
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: make verify
+
+  image:
+    name: Image (linux/amd64 + linux/arm64)
+    needs: [gitleaks, verify]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # main only: commit the new tag to the local overlay
+      packages: write   # main only: push the image
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Only main pushes the tag bump; PRs never keep a token in the checkout.
+          persist-credentials: ${{ github.event_name == 'push' }}
+      - name: Build (both architectures; pushed only on main)
+        env:
+          PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          docker buildx create --use --driver docker-container >/dev/null
+          args=(--platform "linux/amd64,linux/arm64"
+                --build-arg "VERSION=${GITHUB_SHA}"
+                --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+                --label "org.opencontainers.image.revision=${GITHUB_SHA}")
+          if [ "$PUSH" = true ]; then
+            echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+            docker buildx build "${args[@]}" -t "${IMAGE}:${GITHUB_SHA}" --push .
+          else
+            docker buildx build "${args[@]}" .
+          fi
+      - name: Point the local overlay to the new image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          file=deploy/overlays/local/kustomization.yaml
+          sed -i -E "s/^(\s*newTag:).*/\1 ${GITHUB_SHA}/" "$file"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$file"
+          git commit -m "chore(deploy): local runs ${GITHUB_SHA::7} [skip ci]"
+          # Another merge may have landed meanwhile: replay on top of it.
+          for attempt in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep $((attempt * 5))
+          done
+          exit 1
