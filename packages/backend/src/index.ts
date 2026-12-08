@@ -73,7 +73,10 @@ backend.add(import('@backstage/plugin-user-settings-backend'));
 // frontend (core.storage) depends on it, so it is required, not optional.
 backend.add(import('@backstage/plugin-signals-backend'));
 
-// mcp actions plugin
+// mcp actions plugin: exposes the actions of the plugins in backend.actions.pluginSources
+// (only kruzer) as MCP tools at /api/mcp-actions/v1.
 backend.add(import('@backstage/plugin-mcp-actions-backend'));
+// Kruzer: the platform MCP's tools (find_service, ..., create_service).
+backend.add(import('@internal/plugin-kruzer-backend'));
 
 backend.start();

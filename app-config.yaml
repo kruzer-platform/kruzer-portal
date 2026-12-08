@@ -44,6 +44,10 @@ organization:
   name: Kruzer
 
 backend:
+  # Only the Kruzer plugin's actions are exposed as MCP tools (platform MCP, plan §8).
+  actions:
+    pluginSources:
+      - kruzer
   # Used for enabling authentication, secret is shared by all backend plugins
   # See https://backstage.io/docs/auth/service-to-service-auth for
   # information on the format
@@ -68,12 +72,6 @@ backend:
   database:
     client: better-sqlite3
     connection: ':memory:'
-  # see https://backstage.io/docs/ai/mcp-actions#actions-configuration for more details
-  actions:
-    pluginSources:
-      - auth
-      - catalog
-      - scaffolder
   # workingDirectory: /tmp # Use this to configure a working directory for the scaffolder, defaults to the OS temp-dir
 
 integrations:
@@ -164,7 +162,14 @@ permission:
   # setting this to `false` will disable permissions
   enabled: true
 
-# see https://backstage.io/docs/ai/mcp-actions for more details
+# The platform MCP (kruzer-platform plan §8): only the Kruzer tools, with plain names.
 mcpActions:
-  name: 'My Company Backstage' # defaults to "backstage"
-  description: 'Tools for managing your software catalog, creating new services from templates, and exploring your developer portal' # optional
+  name: kruzer
+  description: >-
+    Tools of the Kruzer platform: find services and their repo, owner, docs and deploy
+    status; list the templates and create new services from them.
+  instructions: >-
+    Use find_service before acting on a service. create_service is a dry run unless
+    dryRun is false: show the dry run to the user and create only after they confirm.
+    After creating, check the deployment with get_deploy_status.
+  namespacedToolNames: false
