@@ -1,0 +1,72 @@
+# Risk tiers of kruzer-portal's paths (ADR 0017 in kruzer-platform). Read by
+# scripts/risk-tier.sh from the BASE branch: a change to this file applies from the next
+# pull request on. "<tier> <pattern>", first match wins, unlisted paths are high.
+# * also matches "/".
+
+# --- high: rules, CI, security base -------------------------------------------------
+high .github/*
+high .claude/*
+high CLAUDE.md
+high AGENTS.md
+high .gitleaks.toml
+high .gitignore
+high .githooks/*
+high .dockerignore
+high scripts/risk-tier.sh
+# Auth, external access (the MCP token) and integrations; sign-in and the backend wiring.
+high app-config.production.yaml
+# The base config also applies in production (permission, auth.providers, backend.auth).
+high app-config.yaml
+# Who can sign in: GitHub users match a User entity by name.
+high catalog/org.yaml
+high packages/backend/src/index.ts
+high packages/app/src/modules/signIn/*
+# The MCP action that creates repos.
+high plugins/kruzer-backend/src/actions/createService.ts
+# The security base every generated service inherits, and how repos are created.
+high templates/*/skeleton/.github/*
+high templates/*/skeleton/.githooks/*
+high templates/*/skeleton/.gitleaks.toml
+high templates/*/skeleton/.gitignore
+high templates/*/template.yaml
+high templates/*/skeleton/Dockerfile
+high templates/*/skeleton/go.mod
+high templates/*/skeleton/go.sum
+# Dependencies and the image (supply chain).
+high package.json
+high */package.json
+high yarn.lock
+high .yarnrc.yml
+high .yarn/*
+high backstage.json
+high Dockerfile
+high requirements-techdocs.txt
+high .nvmrc
+
+# --- low: docs and tests only (before the broader medium rules) -----------------------
+low docs/*
+low README.md
+low packages/README.md
+low plugins/README.md
+low packages/*/README.md
+low plugins/*/README.md
+low packages/*.test.ts
+low packages/*.test.tsx
+low plugins/*.test.ts
+low plugins/*.test.tsx
+low packages/template-tests/*
+
+# --- medium: the app, plugins, templates, tooling -------------------------------------
+medium packages/*
+medium plugins/*
+medium templates/*
+medium catalog/*
+medium catalog-info.yaml
+medium scripts/*
+medium Makefile
+medium mkdocs.yml
+medium tsconfig.json
+medium .eslintrc.js
+medium .eslintignore
+medium .prettierignore
+medium playwright.config.ts

@@ -11,9 +11,16 @@ This repo is the **Backstage app**: its code and configuration, plugins, the ser
 
 1. For each phase, read the spec and `docs/architecture.md` in `kruzer-platform`.
 2. The plan and tasks of the phase (in `kruzer-platform`) say what this repo gets. **Do not implement anything until the plan is approved.**
-3. Execute one task at a time: implement → verify → commit. Mark the task as done in `kruzer-platform/specs/phase-N/tasks.md`.
+3. Execute one task at a time: implement → verify → commit. Before marking a task done in `kruzer-platform/specs/phase-N/tasks.md`, run the **`qa`** subagent on its "Verify" lines: a task is never marked `[x]` with any ❌ (👤 items go to Juank). At phase close, `qa` produces the acceptance criteria table.
 4. **If an architecture decision comes up that is not in the spec or in `docs/architecture.md`, stop and ask.**
 5. If the spec and reality clash (a tool does not behave as expected), document it in the phase's `plan.md` and ask before changing approach.
+
+## Before opening a PR
+
+1. Run the **`verifier`** subagent (tsc, lint, tests in the pinned Node container; gitleaks; `make risk-check`). Fix every failure.
+2. Write the diff for the **`reviewer`** (`git diff origin/main...HEAD > .git/review.diff`) and run it. Fix every blocker; fix should-fix items unless there is a reason, and say it.
+3. Open the PR with the template: the risk tier you expect, the reviewer's summary line, and, for high, "what to look at".
+4. After CI: low or medium → `gh pr merge <n> --auto --squash`; high → ask Juank.
 
 ## Knowledge base
 
@@ -27,9 +34,10 @@ Decisions and lessons live in **`kruzer-platform`**, in one place for every repo
 ## Git workflow
 
 - **`main` is protected** (a ruleset applied with `make protect-main REPO=kruzer-portal` from `kruzer-platform`): no direct pushes; changes land through pull requests with CI green.
-- **Who merges, by risk**:
-  - **Claude may squash-merge its own PR** once CI is green, **only if every changed file is documentation**: `docs/**` or another `*.md` file, **except `CLAUDE.md` and `AGENTS.md`** (they define the rules), and except anything under `templates/` (a template's docs are part of what it generates). Check the list with `gh pr diff <n> --name-only` right before merging.
-  - **Juank merges everything else**: code, configuration, templates, the Dockerfile, CI, hooks, security configuration (`.gitleaks.toml`, `.gitignore`) and the rules. A PR that mixes both is Juank's.
+- **Who merges, by risk tier** (ADR 0017 in `kruzer-platform`, `docs/decisions/0017-risk-based-pr-approval.md`). The `risk-tier` CI check classifies every PR by the paths it touches (`.github/risk-tiers`, run from `main`; `make risk-check` tests the rules) and labels it `risk:low`, `risk:medium` or `risk:high`; a PR takes the highest tier of its files, and an unlisted path is high.
+  - **low and medium**: once CI is green and the `reviewer` has no blockers, Claude enables auto-merge: `gh pr merge <n> --auto --squash`.
+  - **high** (rules, CI, `app-config*.yaml`, sign-in and who can sign in (`catalog/org.yaml`), the MCP action that creates repos, the templates' security base, `template.yaml`, `Dockerfile` and `go.mod`, dependencies, the Dockerfile, unlisted paths): **never** auto-merge. Ask Juank, who reviews it, adds the label `human-approved` and merges it. **Claude never adds `human-approved`**; it counts only on the commit it was added on (a new push needs a new approval).
+  - This is a trust rule: Claude Code acts with Juank's GitHub identity. Enforcement comes with the agents' own GitHub App (phase 2).
 - **One branch and one PR per group of related tasks**. Branch names: `phase-N/<short-topic>`. **Squash merge.**
 - Commits follow Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`).
 - A merge here does not deploy anything: the cluster runs the image tag pinned in `kruzer-platform`. A new image reaches the cluster through a version bump PR there.
@@ -54,7 +62,7 @@ The repo is public: the history must stay clean, and nothing sensitive may ever 
 3. **gitleaks** as a pre-commit hook and as a CI job on every PR. If gitleaks fails, nothing is committed.
 4. **Never print secrets** in scripts, tests or CI.
 5. **Images without secrets inside**: secrets are injected at runtime, never at build time.
-6. **CI on GitHub-hosted runners** (not self-hosted). Do not use `pull_request_target`.
+6. **CI on GitHub-hosted runners** (not self-hosted). Do not use `pull_request_target`, with one exception: a job that never checks out, builds or runs the pull request's code and only reads its metadata through the API (today only `risk-tier`, ADR 0017 in `kruzer-platform`). Any such job is high risk.
 7. **Templates generate repos with the same base**: `.gitignore`, gitleaks hook and CI job, no secrets, hardened pods.
 8. If a secret leaks: report it immediately so it can be rotated. Removing it from history is not enough.
 
