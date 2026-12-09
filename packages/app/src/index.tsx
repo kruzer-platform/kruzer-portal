@@ -1,3 +1,5 @@
+// First: crypto.randomUUID for insecure contexts (plain HTTP), before any plugin runs.
+import './polyfills';
 import '@backstage/cli/asset-types';
 import ReactDOM from 'react-dom/client';
 import App from './App';
