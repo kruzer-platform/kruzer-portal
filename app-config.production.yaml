@@ -13,8 +13,8 @@ backend:
   listen:
     port: 7007
   # Static token for MCP clients and make verify (kruzer-platform plan D8): generated in
-  # OpenBao, never on disk. Read-only plugins for now; T22 adds the scaffolder and the
-  # Kruzer actions. Per-user OAuth for MCP (CIMD) comes with Keycloak (phase 4).
+  # OpenBao, never on disk. It reaches the MCP endpoint and the plugins its tools use.
+  # Per-user OAuth for MCP (CIMD) comes with Keycloak (phase 4).
   auth:
     externalAccess:
       - type: static
@@ -25,6 +25,8 @@ backend:
           - plugin: catalog
           - plugin: techdocs
           - plugin: mcp-actions
+          - plugin: kruzer
+          - plugin: scaffolder
   database:
     client: pg
     connection:
