@@ -15,6 +15,15 @@ This repo is the **Backstage app**: its code and configuration, plugins, the ser
 4. **If an architecture decision comes up that is not in the spec or in `docs/architecture.md`, stop and ask.**
 5. If the spec and reality clash (a tool does not behave as expected), document it in the phase's `plan.md` and ask before changing approach.
 
+## Knowledge base
+
+Decisions and lessons live in **`kruzer-platform`**, in one place for every repo: `docs/decisions/` (ADRs, the why) and `docs/lessons/` (what went wrong, and what now prevents it). Their rules are in `kruzer-platform`'s `CLAUDE.md`, "Knowledge base"; they apply here too.
+
+- **Before starting a task, read the lessons for the area you touch** (`portal`, `templates`, `ci`, `git`…): the index in `kruzer-platform/docs/lessons/README.md`, or `grep -ril <keyword> ../kruzer-platform/docs/lessons`.
+- **If you solved a non-obvious problem here, add a lesson in `kruzer-platform`** in a PR there, linked from this repo's PR. The same for an ADR when a decision is made or changed.
+- **Test the portal as the cluster serves it**: a non-localhost hostname over plain HTTP (no secure context, lesson 0023), with the production config.
+- **Always branch from an up-to-date `origin/main`**: `git fetch origin && git switch -c <branch> origin/main`.
+
 ## Git workflow
 
 - **`main` is protected** (a ruleset applied with `make protect-main REPO=kruzer-portal` from `kruzer-platform`): no direct pushes; changes land through pull requests with CI green.
