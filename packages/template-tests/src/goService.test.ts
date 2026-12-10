@@ -30,6 +30,7 @@ const sample = {
   description: 'A sample service rendered by the template test',
   owner: 'group:platform',
   org: 'kruzer-platform',
+  approver: 'devjuank',
 };
 const variants: Array<[string, Record<string, unknown>]> = [
   ['with-mcp', { ...sample, withMcp: true }],
@@ -91,6 +92,8 @@ describe.each(variants)('go-service template (%s)', (variant, values) => {
       '.gitleaks.toml',
       '.githooks/pre-commit',
       '.github/workflows/ci.yml',
+      '.github/CODEOWNERS',
+      'scripts/check-bump.sh',
       'catalog-info.yaml',
       'mkdocs.yml',
       'go.mod',
@@ -111,6 +114,12 @@ describe.each(variants)('go-service template (%s)', (variant, values) => {
         leftover: false,
       });
     }
+  });
+
+  it('makes the approver the code owner of every path (ADR 0018)', () => {
+    expect(
+      fs.readFileSync(path.join(out, '.github/CODEOWNERS'), 'utf8'),
+    ).toMatch(/^\* @devjuank$/m);
   });
 
   it('uses the values', () => {

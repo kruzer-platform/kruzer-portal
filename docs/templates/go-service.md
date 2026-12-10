@@ -10,24 +10,23 @@ A repo in the organization with:
 - tests and lint, and **one verification command**: `make verify`;
 - **`AGENTS.md`**: how to work in the repo, for people and agents;
 - a `Dockerfile` (multi-arch, distroless, non-root, no secrets);
-- **CI** (GitHub Actions): gitleaks, `make verify`, the image; on `main` it publishes `ghcr.io/<org>/<name>:<commit>` and points the `local` overlay to it;
+- **CI** (GitHub Actions): gitleaks, `make verify`, the image, and one `ci` check that `main` requires; on `main` it publishes `ghcr.io/<org>/<name>:<commit>` and opens a **bump PR** that points the `local` overlay to it;
+- **`.github/CODEOWNERS`**: the platform's approver owns every path;
 - **Kubernetes manifests**: `deploy/base` (hardened pod, Service, Ingress, ServiceMonitor) and `deploy/overlays/local`;
 - `catalog-info.yaml`, TechDocs, `.gitignore`, the gitleaks hook.
 
 Once created, the platform deploys it on its own: Argo CD discovers the repo by its `kruzer-service` topic and deploys `deploy/overlays/local`.
 
-## Visibility: public or private
+## Who merges: the services rule
 
-The repo is **public by default**. On GitHub's **Free plan**:
+Right after creating the repo, the template's `kruzer:protect-repo` step protects `main` with the **services ruleset** (kruzer-platform ADR 0018): every change needs a PR, the `ci` check green and **an approving review from the code owner**, with no bypass for anyone. Agents open PRs and may review them, but only the code owner's approval merges. The step also turns on auto-merge (squash only) and lets the CI open PRs. If it fails, the creation fails: a service is never left unprotected.
 
-| | Public | Private |
-|---|---|---|
-| Protect `main` (rulesets) | Yes | **No** (needs the Team plan) |
-| GitHub Actions minutes | Unlimited | **Limited** monthly quota |
-| Who can read the code | Anyone | The organization |
+Deploys follow the same rule. A merge to `main` builds the image and the CI opens a **bump PR** (label `deploy-bump`) that changes only `newTag` (checked by `scripts/check-bump.sh`); the CI posts its `ci` status itself, since GitHub runs no workflows for PRs opened with `GITHUB_TOKEN`. Once the code owner approves it, it merges itself and the service is **deployed about 3 minutes after the approval**. A newer bump closes the older ones.
 
-Choose **private** only if the code must not be visible. Moving to the **Team plan** is the path if private repos ever need `main` protection. Either way, the image in GHCR is private and the cluster pulls it with the platform's pull secret.
+## Public repos only
+
+Services are **public**. On GitHub's **Free plan** a private repo cannot carry a ruleset, so it could not get the services rule: the template no longer offers private repos, and `kruzer:protect-repo` refuses one. Private services come with the **Team plan** (a pending platform decision). The image in GHCR is private either way, and the cluster pulls it with the platform's pull secret.
 
 ## How the template is tested
 
-Every change to the template runs the **template test** in this repo's CI: it renders the template with Backstage's real `fetch:template` action (with and without `/mcp`), then runs the generated project's own checks: `make verify`, the image for both architectures, the manifests (kustomize + kubeconform) and gitleaks. If the mold is broken, everything it produces is broken.
+Every change to the template runs the **template test** in this repo's CI: it renders the template with Backstage's real `fetch:template` action (with and without `/mcp`), then runs the generated project's own checks: `make verify`, the image for both architectures, the manifests (kustomize + kubeconform), gitleaks, and the merge rules (the CI never pushes to `main`, `CODEOWNERS` names the approver, `check-bump.sh` accepts only a `newTag` bump and refuses three bad ones). If the mold is broken, everything it produces is broken.

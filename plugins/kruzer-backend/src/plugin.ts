@@ -4,6 +4,7 @@ import {
   createBackendPlugin,
   DiscoveryService,
   LoggerService,
+  UrlReaderService,
 } from '@backstage/backend-plugin-api';
 import { actionsRegistryServiceRef } from '@backstage/backend-plugin-api/alpha';
 import { Config } from '@backstage/config';
@@ -23,8 +24,15 @@ import {
 } from './actions/getDeployStatus';
 import { getServiceDocsAction } from './actions/getServiceDocs';
 import { listTemplatesAction } from './actions/listTemplates';
+import {
+  knowledgeIndex,
+  searchKnowledgeAction,
+} from './actions/searchKnowledge';
 
-/** The platform MCP v1 tools (kruzer-platform plan §8): one action each. */
+/**
+ * The platform MCP tools: v1 (kruzer-platform phase 1 plan §8) and search_knowledge
+ * (phase 2, D11). One action each.
+ */
 export function buildActions(deps: {
   config: Config;
   catalog: CatalogService;
@@ -32,6 +40,7 @@ export function buildActions(deps: {
   discovery: DiscoveryService;
   auth: AuthService;
   logger: LoggerService;
+  reader: Pick<UrlReaderService, 'readTree'>;
 }) {
   const appBaseUrl = deps.config.getString('app.baseUrl').replace(/\/+$/, '');
   return [
@@ -43,6 +52,15 @@ export function buildActions(deps: {
     }),
     listTemplatesAction(deps),
     createServiceAction({ ...deps, appBaseUrl }),
+    searchKnowledgeAction({
+      index: knowledgeIndex({
+        reader: deps.reader,
+        // GitHub tree URLs of the platform repos' docs/ (app-config.production.yaml).
+        sources:
+          deps.config.getOptionalStringArray('kruzer.knowledge.sources') ?? [],
+        logger: deps.logger,
+      }),
+    }),
   ];
 }
 
@@ -62,6 +80,7 @@ export const kruzerPlugin = createBackendPlugin({
         discovery: coreServices.discovery,
         auth: coreServices.auth,
         logger: coreServices.logger,
+        reader: coreServices.urlReader,
       },
       async init({ actionsRegistry, ...deps }) {
         for (const action of buildActions(deps)) {

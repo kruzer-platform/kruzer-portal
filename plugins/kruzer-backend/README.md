@@ -2,12 +2,21 @@
 
 The **platform MCP** of Kruzer (kruzer-platform plan §8): intent tools registered as Backstage actions and exposed by `@backstage/plugin-mcp-actions-backend` at `/api/mcp-actions/v1` (Streamable HTTP).
 
-| Tool                | What it does                                             | Built on                                                  |
-| ------------------- | -------------------------------------------------------- | --------------------------------------------------------- |
-| `find_service`      | Search services: repo, owner, system, stack, links       | Catalog (full-text query)                                 |
-| `get_service_docs`  | Docs (TechDocs URL, built or not) and dependencies       | Catalog relations, TechDocs                               |
-| `get_deploy_status` | Sync, health, revision, images per environment           | Argo CD API (read-only token)                             |
-| `list_templates`    | Templates and their parameters                           | Catalog, scaffolder parameter schema                      |
-| `create_service`    | Create a service from a template; **dry run by default** | Scaffolder `dryRun` / `scaffold`, the same task as the UI |
+| Tool                | What it does                                                | Built on                                                  |
+| ------------------- | ----------------------------------------------------------- | --------------------------------------------------------- |
+| `find_service`      | Search services: repo, owner, system, stack, links          | Catalog (full-text query)                                 |
+| `get_service_docs`  | Docs (TechDocs URL, built or not) and dependencies          | Catalog relations, TechDocs                               |
+| `get_deploy_status` | Sync, health, revision, images per environment              | Argo CD API (read-only token)                             |
+| `list_templates`    | Templates and their parameters                              | Catalog, scaffolder parameter schema                      |
+| `create_service`    | Create a service from a template; **dry run by default**    | Scaffolder `dryRun` / `scaffold`, the same task as the UI |
+| `search_knowledge`  | Search ADRs, lessons and docs ("has this happened before?") | The platform repos' `docs/`, read every 10 min (phase 2)  |
 
-Only these tools are exposed (`backend.actions.pluginSources: [kruzer]`), with their plain names (`mcpActions.namespacedToolNames: false`). MCP clients authenticate with the static token (`backend.auth.externalAccess`); per-user OAuth comes with Keycloak (phase 4).
+Only these tools are exposed (`backend.actions.pluginSources: [kruzer]`), with their plain names (`mcpActions.namespacedToolNames: false`). MCP clients authenticate with one of three static tokens (`backend.auth.externalAccess`, kruzer-platform ADR 0011), each revocable alone:
+
+| Token (subject)                     | Who uses it                                            | Tools                                           |
+| ----------------------------------- | ------------------------------------------------------ | ----------------------------------------------- |
+| `mcp-static` (`MCP_TOKEN`)          | Juank's local Claude Code (`make mcp-setup`)           | all                                             |
+| `mcp-agents` (`MCP_AGENTS_TOKEN`)   | the agents' sandboxes                                  | all but `create_service` (no scaffolder access) |
+| `mcp-runtime` (`MCP_RUNTIME_TOKEN`) | the agent runtime, after an approved creation in Slack | all                                             |
+
+Per-user OAuth comes with Keycloak (phase 4).

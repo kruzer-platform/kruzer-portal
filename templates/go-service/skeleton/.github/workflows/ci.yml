@@ -1,5 +1,6 @@
-# Checks every PR and every push to main. On main it also publishes the image and points
-# the local overlay to it, so Argo CD deploys it (no one edits the tag by hand).
+# Checks every PR and every push to main. On main it also publishes the image and opens a
+# bump PR that points the local overlay to it: once the code owner approves it, it merges
+# itself and Argo CD deploys it (kruzer-platform ADR 0018). Nothing pushes to main.
 # GitHub-hosted runners only; pull_request_target is forbidden. Actions pinned by SHA,
 # tools pinned by version and checksum.
 name: ci
@@ -14,7 +15,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  # PRs: a new push cancels the previous run. main: runs queue, so tag bumps never race.
+  # PRs: a new push cancels the previous run. main: runs queue, one bump at a time.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -56,13 +57,11 @@ jobs:
     needs: [gitleaks, verify]
     runs-on: ubuntu-24.04
     permissions:
-      contents: write   # main only: commit the new tag to the local overlay
       packages: write   # main only: push the image
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Only main pushes the tag bump; PRs never keep a token in the checkout.
-          persist-credentials: ${{ github.event_name == 'push' }}
+          persist-credentials: false
       - name: Build (both architectures; pushed only on main)
         env:
           PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
@@ -81,19 +80,63 @@ jobs:
           else
             docker buildx build "${args[@]}" .
           fi
-      - name: Point the local overlay to the new image
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+  # The single check main requires (ADR 0018): green only when every job above passed.
+  ci:
+    name: ci
+    if: always()
+    needs: [gitleaks, verify, image]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || exit 1; done
+
+  # main only: a PR that points the local overlay to the image just pushed. GitHub does not
+  # run workflows for PRs opened with GITHUB_TOKEN, so this job checks the PR itself (only
+  # newTag changes) and posts its "ci" status; the code owner's approval merges it.
+  bump:
+    name: Deploy bump PR
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [ci]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write        # push the bump branch (never main)
+      pull-requests: write   # open the PR, enable auto-merge, close superseded bumps
+      issues: write          # the deploy-bump label
+      statuses: write        # the "ci" status of the bump commit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Open the bump PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           file=deploy/overlays/local/kustomization.yaml
-          sed -i -E "s/^(\s*newTag:).*/\1 ${GITHUB_SHA}/" "$file"
+          branch="deploy/bump-${GITHUB_SHA::7}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          sed -i -E "s/^(\s*newTag:).*/\1 ${GITHUB_SHA}/" "$file"
           git add "$file"
-          git commit -m "chore(deploy): local runs ${GITHUB_SHA::7} [skip ci]"
-          # Another merge may have landed meanwhile: replay on top of it.
-          for attempt in 1 2 3; do
-            git pull --rebase origin main && git push origin HEAD:main && exit 0
-            sleep $((attempt * 5))
+          git commit -m "chore(deploy): local runs ${GITHUB_SHA::7}"
+          ./scripts/check-bump.sh "$GITHUB_SHA" HEAD
+          git push origin "$branch"
+          head="$(git rev-parse HEAD)"
+          gh label create deploy-bump --repo "$REPO" --color 1d76db --force \
+            --description "The CI's image tag bump: merges on the code owner's approval" >/dev/null
+          # Older bumps are superseded by this one.
+          for old in $(gh pr list --repo "$REPO" --label deploy-bump --state open --json number --jq '.[].number'); do
+            gh pr close "$old" --repo "$REPO" --delete-branch --comment "Superseded by the bump to ${GITHUB_SHA::7}." >/dev/null
           done
-          exit 1
+          url="$(gh pr create --repo "$REPO" --base main --head "$branch" --label deploy-bump \
+            --title "chore(deploy): local runs ${GITHUB_SHA::7}" \
+            --body "Points the local overlay to the image built from ${GITHUB_SHA}. Only \`newTag\` changes (checked by \`scripts/check-bump.sh\`). Approve it to deploy.")"
+          gh api -X POST "repos/$REPO/statuses/$head" -f state=success -f context=ci \
+            -f description="bump: only newTag changed" >/dev/null
+          gh pr merge "$url" --auto --squash
+          echo "Bump PR: $url (merges on the code owner's approval)"

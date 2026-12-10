@@ -46,6 +46,7 @@
     "@backstage/plugin-user-settings-backend": "^0.4.9",
     "@internal/plugin-catalog-backend-module-kruzer": "workspace:^",
     "@internal/plugin-kruzer-backend": "workspace:^",
+    "@internal/plugin-scaffolder-backend-module-kruzer": "workspace:^",
     "@roadiehq/backstage-plugin-argo-cd-backend": "^4.9.0",
     "app": "link:../app",
     "better-sqlite3": "^12.0.0",

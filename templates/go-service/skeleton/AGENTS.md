@@ -41,7 +41,7 @@ catalog-info.yaml    the service in the portal's catalog
 
 ## Deployment
 
-- A merge to `main` makes CI build and push `ghcr.io/${{ values.org }}/${{ values.name }}:<commit SHA>` (amd64 + arm64) and set that tag in `deploy/overlays/local/kustomization.yaml`. Argo CD deploys it in minutes. **Never edit `newTag` by hand.**
+- A merge to `main` makes CI build and push `ghcr.io/${{ values.org }}/${{ values.name }}:<commit SHA>` (amd64 + arm64) and open a **bump PR** (label `deploy-bump`) that sets that tag in `deploy/overlays/local/kustomization.yaml`; `scripts/check-bump.sh` makes sure it changes nothing else. Once the code owner approves it, it merges itself and Argo CD deploys it within minutes. **Never edit `newTag` by hand.**
 - `deploy/base` holds everything that does not depend on the environment and **never an image tag**. The namespace and the Ingress host are set by the platform.
 - **Another environment** (for example `prod`) is a new overlay, `deploy/overlays/prod/`, with `resources: [../../base]` and its own `newTag`. Promoting a version is a PR that sets there a SHA already running in `local`: the same image, never rebuilt. A PR to `prod` needs a human's approval.
 - The pod is hardened (non-root, read-only root filesystem, no capabilities, no Kubernetes API token, resource limits). Keep it that way: if something needs to write, use an `emptyDir` volume.
@@ -56,6 +56,8 @@ catalog-info.yaml    the service in the portal's catalog
 
 ## Pull requests
 
+- **`main` only changes through a PR**: the `ci` check must be green and the code owner (`.github/CODEOWNERS`) must approve it. Nobody can push to `main` or bypass the rule, people and agents alike.
+- **Agents** open PRs with their own identity (`kruzer-agents[bot]`) and may review them, but only the code owner's approval merges. An agent never merges, never edits `.github/` or the CI to get around a check, and never edits `newTag`.
 - One topic per PR, with a description of what and why.
 - `make verify` green locally, then CI green, before asking for a merge.
 - Commits follow Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`).

@@ -16,11 +16,37 @@ backend:
   # OpenBao, never on disk. It reaches the MCP endpoint and the plugins its tools use.
   # Per-user OAuth for MCP (CIMD) comes with Keycloak (phase 4).
   auth:
+    # Static tokens of the platform MCP (kruzer-platform ADR 0011, amended in phase 2).
+    # Each one is revocable alone; values come from OpenBao, never from Git.
     externalAccess:
+      # Juank's local Claude Code (make mcp-setup): every tool, create_service included.
       - type: static
         options:
           token: ${MCP_TOKEN}
           subject: mcp-static
+        accessRestrictions:
+          - plugin: catalog
+          - plugin: techdocs
+          - plugin: mcp-actions
+          - plugin: kruzer
+          - plugin: scaffolder
+      # The agents' sandboxes: read-only tools. No scaffolder, so create_service fails for
+      # them even if a prompt asks for it (phase 2 plan D8).
+      - type: static
+        options:
+          token: ${MCP_AGENTS_TOKEN}
+          subject: mcp-agents
+        accessRestrictions:
+          - plugin: catalog
+          - plugin: techdocs
+          - plugin: mcp-actions
+          - plugin: kruzer
+      # The agent runtime itself: it creates a service only after Juank's confirmation in
+      # Slack, with exactly the parameters he saw (phase 2 plan Q5).
+      - type: static
+        options:
+          token: ${MCP_RUNTIME_TOKEN}
+          subject: mcp-runtime
         accessRestrictions:
           - plugin: catalog
           - plugin: techdocs
@@ -124,6 +150,12 @@ argocd:
 
 # Links to the platform tools (home page) and the base URLs of the entity links.
 kruzer:
+  # search_knowledge (phase 2): the platform repos' docs/ (ADRs, lessons, pages), read with
+  # the GitHub App and re-indexed every 10 minutes.
+  knowledge:
+    sources:
+      - https://github.com/${KRUZER_GITHUB_ORG}/kruzer-platform/tree/main/docs
+      - https://github.com/${KRUZER_GITHUB_ORG}/kruzer-portal/tree/main/docs
   links:
     argocd: ${ARGOCD_URL}
     grafana: ${GRAFANA_URL}
