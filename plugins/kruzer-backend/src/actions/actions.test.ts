@@ -112,7 +112,7 @@ function mockScaffolder() {
 }
 
 describe('the plugin', () => {
-  it('registers exactly the five v1 tools', () => {
+  it('registers exactly the six tools (v1 + search_knowledge)', () => {
     const names = buildActions({
       config: new ConfigReader({ app: { baseUrl: 'http://portal' } }),
       catalog: mockCatalog(),
@@ -120,6 +120,7 @@ describe('the plugin', () => {
       discovery: mockServices.discovery(),
       auth: mockServices.auth(),
       logger,
+      reader: { readTree: jest.fn() },
     }).map(a => a.name);
     expect(names.sort()).toEqual([
       'create_service',
@@ -127,6 +128,7 @@ describe('the plugin', () => {
       'get_deploy_status',
       'get_service_docs',
       'list_templates',
+      'search_knowledge',
     ]);
   });
 });

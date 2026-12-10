@@ -85,9 +85,7 @@ export function createServiceAction(deps: {
           parameters: z
             .record(z.unknown())
             .optional()
-            .describe(
-              'Other template parameters, e.g. {"withMcp": true, "visibility": "private"}',
-            ),
+            .describe('Other template parameters, e.g. {"withMcp": true}'),
           dryRun: z
             .boolean()
             .optional()

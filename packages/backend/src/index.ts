@@ -78,5 +78,7 @@ backend.add(import('@backstage/plugin-signals-backend'));
 backend.add(import('@backstage/plugin-mcp-actions-backend'));
 // Kruzer: the platform MCP's tools (find_service, ..., create_service).
 backend.add(import('@internal/plugin-kruzer-backend'));
+// kruzer:protect-repo: the services ruleset on a new repo (kruzer-platform ADR 0018).
+backend.add(import('@internal/plugin-scaffolder-backend-module-kruzer'));
 
 backend.start();

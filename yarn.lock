@@ -5460,6 +5460,18 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@internal/plugin-scaffolder-backend-module-kruzer@workspace:^, @internal/plugin-scaffolder-backend-module-kruzer@workspace:plugins/scaffolder-backend-module-kruzer":
+  version: 0.0.0-use.local
+  resolution: "@internal/plugin-scaffolder-backend-module-kruzer@workspace:plugins/scaffolder-backend-module-kruzer"
+  dependencies:
+    "@backstage/backend-plugin-api": "npm:^1.12.0"
+    "@backstage/cli": "npm:^0.36.8"
+    "@backstage/integration": "npm:^2.3.0"
+    "@backstage/plugin-scaffolder-node": "npm:^1.0.1"
+    "@backstage/plugin-scaffolder-node-test-utils": "npm:^0.3.17"
+  languageName: unknown
+  linkType: soft
+
 "@internationalized/date@npm:^3.12.0, @internationalized/date@npm:^3.12.1, @internationalized/date@npm:^3.12.4":
   version: 3.12.4
   resolution: "@internationalized/date@npm:3.12.4"
@@ -13595,6 +13607,7 @@ __metadata:
     "@backstage/plugin-user-settings-backend": "npm:^0.4.9"
     "@internal/plugin-catalog-backend-module-kruzer": "workspace:^"
     "@internal/plugin-kruzer-backend": "workspace:^"
+    "@internal/plugin-scaffolder-backend-module-kruzer": "workspace:^"
     "@roadiehq/backstage-plugin-argo-cd-backend": "npm:^4.9.0"
     app: "link:../app"
     better-sqlite3: "npm:^12.0.0"

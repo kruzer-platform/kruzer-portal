@@ -41,14 +41,6 @@ spec:
               kind: [Group, User]
     - title: Options
       properties:
-        visibility:
-          title: Repository visibility
-          type: string
-          enum: [public, private]
-          default: public
-          description: >-
-            Public by default. On GitHub's Free plan a private repo cannot protect main
-            and has a limited quota of Actions minutes (see the template docs).
         withMcp:
           title: Embedded MCP endpoint (/mcp)
           type: boolean
@@ -59,6 +51,12 @@ spec:
         org:
           type: string
           default: kruzer-platform
+          ui:widget: hidden
+        # The only reviewer whose approval merges into a service's main (CODEOWNERS,
+        # kruzer-platform ADR 0018). Declared here for the same reason as org.
+        approver:
+          type: string
+          default: devjuank
           ui:widget: hidden
 
   steps:
@@ -80,6 +78,7 @@ spec:
           description: ${{ parameters.description }}
           owner: ${{ parameters.owner }}
           org: ${{ parameters.org }}
+          approver: ${{ parameters.approver }}
           withMcp: ${{ parameters.withMcp }}
 
     - id: publish
@@ -88,13 +87,22 @@ spec:
       input:
         repoUrl: github.com?owner=${{ parameters.org }}&repo=${{ parameters.name }}
         description: ${{ parameters.description }}
-        repoVisibility: ${{ parameters.visibility }}
+        # Public only: on GitHub's Free plan a private repo cannot carry the services
+        # ruleset (kruzer-platform ADR 0018). Private services come with the Team plan.
+        repoVisibility: public
         defaultBranch: main
-        # The platform's ApplicationSet deploys every repo with this topic.
-        topics: [kruzer-service]
-        # The service's CI commits the new image tag to main (kruzer-platform plan D4).
+        # Protected by the next step, with a ruleset (classic protection stays off).
         protectDefaultBranch: false
         gitCommitMessage: 'feat: initial commit from the Kruzer Go service template'
+
+    - id: protect
+      name: Protect main (PR, CI and the approver's review)
+      action: kruzer:protect-repo
+      input:
+        repoUrl: github.com?owner=${{ parameters.org }}&repo=${{ parameters.name }}
+        # Set only once main is protected: the platform's ApplicationSet deploys every
+        # repo with this topic, so an unprotected repo is never deployed.
+        topics: [kruzer-service]
 
     - id: register
       name: Register in the catalog
