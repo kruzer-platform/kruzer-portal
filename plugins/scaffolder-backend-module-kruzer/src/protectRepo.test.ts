@@ -126,7 +126,7 @@ describe('protectRepo', () => {
         repo: 'svc',
         token: 't',
         topics: ['kruzer-service'],
-        fetchImpl,
+        fetchImpl: fetchImpl as any,
       }),
     ).rejects.toThrow(/HTTP 422/);
     expect(calls.some(c => c.endsWith('/topics'))).toBe(false);
