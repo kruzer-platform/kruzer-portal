@@ -57,6 +57,8 @@ export async function protectRepo(opts: {
   owner: string;
   repo: string;
   token: string;
+  /** Set last, once main is protected: the topic makes Argo CD deploy the repo. */
+  topics?: string[];
   fetchImpl?: Fetch;
   apiBase?: string;
 }): Promise<string[]> {
@@ -103,6 +105,8 @@ export async function protectRepo(opts: {
     allow_rebase_merge: false,
     allow_auto_merge: true,
     delete_branch_on_merge: true,
+    squash_merge_commit_title: 'PR_TITLE',
+    squash_merge_commit_message: 'COMMIT_MESSAGES',
   });
   done.push('merge options');
 
@@ -125,6 +129,13 @@ export async function protectRepo(opts: {
     await call('POST', '/rulesets', servicesRuleset());
   }
   done.push('services ruleset on main');
+
+  // Only now the repo gets its kind: the ApplicationSet deploys a kruzer-service repo, so
+  // a repo whose protection failed is never deployed (repair it with make protect-main).
+  if (opts.topics?.length) {
+    await call('PUT', '/topics', { names: opts.topics });
+    done.push(`topics ${opts.topics.join(', ')}`);
+  }
   return done;
 }
 
@@ -146,6 +157,13 @@ export function createProtectRepoAction(opts: {
             .describe(
               'The repo, as publish:github takes it: github.com?owner=<org>&repo=<name>',
             ),
+        topics: z =>
+          z
+            .array(z.string())
+            .optional()
+            .describe(
+              'Topics set once main is protected (e.g. kruzer-service: Argo CD deploys it)',
+            ),
       },
     },
     async handler(ctx) {
@@ -158,7 +176,12 @@ export function createProtectRepoAction(opts: {
         url: `https://${host}/${owner}/${repo}`,
       });
       if (!token) throw new Error(`no GitHub credentials for ${owner}/${repo}`);
-      const done = await protectRepo({ owner, repo, token });
+      const done = await protectRepo({
+        owner,
+        repo,
+        token,
+        topics: ctx.input.topics,
+      });
       ctx.logger.info(`${owner}/${repo}: ${done.join(', ')}`);
     },
   });

@@ -2,6 +2,8 @@ import { LoggerService, UrlReaderService } from '@backstage/backend-plugin-api';
 import { KnowledgeDoc, parseDoc, search } from '../lib/knowledge';
 
 const TTL_MS = 10 * 60 * 1000;
+/** When no source could be read, try again sooner. */
+const RETRY_MS = 30 * 1000;
 
 /** Repo name from a GitHub tree URL: https://github.com/<org>/<repo>/tree/<ref>/<dir> */
 function repoOf(treeUrl: string): string {
@@ -21,7 +23,7 @@ export function knowledgeIndex(deps: {
   const now = deps.now ?? Date.now;
   let docs: KnowledgeDoc[] = [];
   const bySource = new Map<string, KnowledgeDoc[]>();
-  let loadedAt = 0;
+  let loadedAt: number | undefined;
   let loading: Promise<void> | undefined;
 
   async function load() {
@@ -56,7 +58,8 @@ export function knowledgeIndex(deps: {
 
   return {
     async documents(): Promise<KnowledgeDoc[]> {
-      if (now() - loadedAt > TTL_MS) {
+      const ttl = docs.length ? TTL_MS : RETRY_MS;
+      if (loadedAt === undefined || now() - loadedAt > ttl) {
         loading ??= load().finally(() => {
           loading = undefined;
         });

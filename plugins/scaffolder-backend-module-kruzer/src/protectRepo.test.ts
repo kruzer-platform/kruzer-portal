@@ -75,7 +75,11 @@ describe('protectRepo', () => {
     expect(calls[1]).toMatchObject({
       method: 'PATCH',
       url: 'https://api.github.com/repos/o/svc',
-      body: { allow_auto_merge: true, allow_merge_commit: false },
+      body: {
+        allow_auto_merge: true,
+        allow_merge_commit: false,
+        squash_merge_commit_title: 'PR_TITLE',
+      },
     });
     expect(calls[2]).toMatchObject({
       method: 'PUT',
@@ -86,6 +90,46 @@ describe('protectRepo', () => {
       method: 'POST',
       url: 'https://api.github.com/repos/o/svc/rulesets',
     });
+  });
+
+  it('sets the topics last, once main is protected (the topic makes Argo CD deploy it)', async () => {
+    const { calls, fetchImpl } = fakeGitHub();
+    await protectRepo({
+      owner: 'o',
+      repo: 'svc',
+      token: 't',
+      topics: ['kruzer-service'],
+      fetchImpl: fetchImpl as any,
+    });
+    expect(calls[calls.length - 1]).toMatchObject({
+      method: 'PUT',
+      url: 'https://api.github.com/repos/o/svc/topics',
+      body: { names: ['kruzer-service'] },
+    });
+  });
+
+  it('sets no topic when the ruleset fails', async () => {
+    const calls: string[] = [];
+    const fetchImpl = jest.fn(async (url: string, init: any) => {
+      calls.push(`${init.method} ${url}`);
+      const ok = !url.endsWith('/rulesets') || init.method === 'GET';
+      return {
+        ok,
+        status: ok ? 200 : 422,
+        json: async () => (url.endsWith('/rulesets') ? [] : {}),
+        text: async () => 'refused',
+      } as any;
+    });
+    await expect(
+      protectRepo({
+        owner: 'o',
+        repo: 'svc',
+        token: 't',
+        topics: ['kruzer-service'],
+        fetchImpl,
+      }),
+    ).rejects.toThrow(/HTTP 422/);
+    expect(calls.some(c => c.endsWith('/topics'))).toBe(false);
   });
 
   it('updates an existing "main" ruleset instead of creating a second one', async () => {

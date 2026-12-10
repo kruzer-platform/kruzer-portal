@@ -38,7 +38,7 @@ if grep -nE 'push origin (HEAD:)?main|git push[^#]*[[:space:]]main([[:space:]]|$
   echo "the CI must never push to main (ADR 0018)"; exit 1
 fi
 grep -nE '^\* @[A-Za-z0-9-]+$' .github/CODEOWNERS >/dev/null || { echo "CODEOWNERS must name the approver for every path"; exit 1; }
-# check-bump.sh on a throwaway copy of the overlay: one good bump, three bad ones.
+# check-bump.sh on a throwaway copy of the overlay: one good bump, four bad ones.
 work="$(mktemp -d "${TMPDIR:-/tmp}/bump.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/deploy/overlays/local"
@@ -61,6 +61,7 @@ cp deploy/overlays/local/kustomization.yaml "$work/deploy/overlays/local/"
   bump extra-line fail "s/^([[:space:]]*newTag:).*/\\1 $sha/; s#\\.\\./\\.\\./base#../../evil#"
   bump extra-file fail "s/^([[:space:]]*newTag:).*/\\1 $sha/" evil.sh
   bump not-a-sha fail "s/^([[:space:]]*newTag:).*/\\1 latest/"
+  bump tag-removed fail "/^[[:space:]]*newTag:/d"
 )
 
 printf '\n%s: OK\n' "$(basename "$DIR")"

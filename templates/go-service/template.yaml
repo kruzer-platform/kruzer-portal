@@ -91,8 +91,6 @@ spec:
         # ruleset (kruzer-platform ADR 0018). Private services come with the Team plan.
         repoVisibility: public
         defaultBranch: main
-        # The platform's ApplicationSet deploys every repo with this topic.
-        topics: [kruzer-service]
         # Protected by the next step, with a ruleset (classic protection stays off).
         protectDefaultBranch: false
         gitCommitMessage: 'feat: initial commit from the Kruzer Go service template'
@@ -102,6 +100,9 @@ spec:
       action: kruzer:protect-repo
       input:
         repoUrl: github.com?owner=${{ parameters.org }}&repo=${{ parameters.name }}
+        # Set only once main is protected: the platform's ApplicationSet deploys every
+        # repo with this topic, so an unprotected repo is never deployed.
+        topics: [kruzer-service]
 
     - id: register
       name: Register in the catalog

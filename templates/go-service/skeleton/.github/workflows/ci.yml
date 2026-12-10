@@ -40,6 +40,31 @@ jobs:
       - name: Scan the whole history
         run: gitleaks git --redact --no-banner --config .gitleaks.toml --exit-code 1 .
 
+  # A bump PR (deploy/bump-* or label deploy-bump) must keep changing only newTag on every
+  # run, not just when the CI opened it: anyone pushing to its branch is checked again.
+  bump-check:
+    name: Bump PR changes only newTag
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check a bump PR
+        env:
+          EVENT: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != pull_request ]; then echo "not a PR"; exit 0; fi
+          case "$HEAD_REF" in deploy/bump-*) bump=true ;; *) bump=false ;; esac
+          for l in $LABELS; do [ "$l" = deploy-bump ] && bump=true; done
+          if [ "$bump" != true ]; then echo "not a bump PR"; exit 0; fi
+          ./scripts/check-bump.sh "$(git merge-base "$BASE_SHA" "$HEAD_SHA")" "$HEAD_SHA"
+
   verify:
     name: make verify
     runs-on: ubuntu-24.04
@@ -58,13 +83,27 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       packages: write   # main only: push the image
+    outputs:
+      only-bump: ${{ steps.what.outputs.only-bump }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
+      # A merged bump changes only the overlay: no new image and no new bump, or every
+      # approved bump would open another one.
+      - name: Is this push only a merged bump?
+        id: what
+        run: |
+          only=false
+          if [ "${{ github.event_name }}" = push ] && git rev-parse -q --verify HEAD^ >/dev/null \
+            && [ "$(git diff --name-only HEAD^ HEAD)" = deploy/overlays/local/kustomization.yaml ]; then
+            only=true
+          fi
+          echo "only-bump=$only" | tee -a "$GITHUB_OUTPUT"
       - name: Build (both architectures; pushed only on main)
         env:
-          PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.what.outputs.only-bump != 'true' }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
         run: |
@@ -85,7 +124,7 @@ jobs:
   ci:
     name: ci
     if: always()
-    needs: [gitleaks, verify, image]
+    needs: [gitleaks, bump-check, verify, image]
     runs-on: ubuntu-24.04
     steps:
       - name: Every job passed
@@ -100,8 +139,8 @@ jobs:
   # newTag changes) and posts its "ci" status; the code owner's approval merges it.
   bump:
     name: Deploy bump PR
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [ci]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.image.outputs.only-bump != 'true'
+    needs: [ci, image]
     runs-on: ubuntu-24.04
     permissions:
       contents: write        # push the bump branch (never main)
@@ -129,14 +168,14 @@ jobs:
           head="$(git rev-parse HEAD)"
           gh label create deploy-bump --repo "$REPO" --color 1d76db --force \
             --description "The CI's image tag bump: merges on the code owner's approval" >/dev/null
-          # Older bumps are superseded by this one.
-          for old in $(gh pr list --repo "$REPO" --label deploy-bump --state open --json number --jq '.[].number'); do
-            gh pr close "$old" --repo "$REPO" --delete-branch --comment "Superseded by the bump to ${GITHUB_SHA::7}." >/dev/null
-          done
           url="$(gh pr create --repo "$REPO" --base main --head "$branch" --label deploy-bump \
             --title "chore(deploy): local runs ${GITHUB_SHA::7}" \
             --body "Points the local overlay to the image built from ${GITHUB_SHA}. Only \`newTag\` changes (checked by \`scripts/check-bump.sh\`). Approve it to deploy.")"
           gh api -X POST "repos/$REPO/statuses/$head" -f state=success -f context=ci \
             -f description="bump: only newTag changed" >/dev/null
           gh pr merge "$url" --auto --squash
+          # Older bumps are superseded by this one (closed only once it exists).
+          for old in $(gh pr list --repo "$REPO" --label deploy-bump --state open --json number,url --jq ".[] | select(.url != \"$url\") | .number"); do
+            gh pr close "$old" --repo "$REPO" --delete-branch --comment "Superseded by the bump to ${GITHUB_SHA::7}." >/dev/null
+          done
           echo "Bump PR: $url (merges on the code owner's approval)"

@@ -10,7 +10,7 @@ You run kruzer-portal's checks and report **only what fails**. You never edit fi
 
 The Mac may have another Node version: run yarn in the pinned Node container.
 
-1. `docker run --rm -v "$PWD":/w -w /w -e CI=true node:$(cat .nvmrc)-bookworm sh -c 'corepack enable && yarn install --immutable >/dev/null && yarn tsc && yarn lint:all && yarn test:all'`
+1. `docker run --rm -v "$PWD":/w -w /w -e CI=true node:$(sed "s/^v//" .nvmrc)-bookworm sh -c 'corepack enable && yarn install --immutable >/dev/null && yarn tsc && yarn lint:all && yarn test:all'`
 2. `make scan` (gitleaks over the history and the working tree)
 3. `make risk-check` (the risk tiers cover every file)
 4. If the change touches `templates/`: say that the template test runs in CI (job "Template test") and must be green before merging.

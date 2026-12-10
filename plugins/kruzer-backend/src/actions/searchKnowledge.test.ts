@@ -154,14 +154,35 @@ describe('knowledgeIndex and search_knowledge', () => {
       logger: mockServices.logger.mock(),
       now: () => t,
     });
-    t = 11 * 60 * 1000;
-    expect((await index.documents()).length).toBe(1);
+    expect((await index.documents()).length).toBe(1); // first call loads, even at t = 0
     t += 60 * 1000;
     await index.documents();
     expect(reader.readTree).toHaveBeenCalledTimes(1);
     t += 10 * 60 * 1000;
     expect((await index.documents()).length).toBe(1); // the failed read keeps the last copy
     expect(reader.readTree).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries after 30 seconds, not 10 minutes, when nothing could be read', async () => {
+    let t = 0;
+    const reader = {
+      readTree: jest
+        .fn()
+        .mockRejectedValueOnce(new Error('GitHub down'))
+        .mockResolvedValueOnce(tree({ 'decisions/0006.md': adr0006 })),
+    };
+    const index = knowledgeIndex({
+      reader: reader as any,
+      sources: [source],
+      logger: mockServices.logger.mock(),
+      now: () => t,
+    });
+    expect(await index.documents()).toEqual([]);
+    t += 10 * 1000;
+    await index.documents();
+    expect(reader.readTree).toHaveBeenCalledTimes(1);
+    t += 30 * 1000;
+    expect((await index.documents()).length).toBe(1);
   });
 
   it('filters by kind', async () => {
