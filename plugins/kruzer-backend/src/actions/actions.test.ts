@@ -79,6 +79,11 @@ const parameterSchema = {
             default: 'kruzer-platform',
             'ui:widget': 'hidden',
           },
+          approver: {
+            type: 'string',
+            default: 'devjuank',
+            'ui:widget': 'hidden',
+          },
         },
       },
     },
@@ -342,6 +347,7 @@ describe('create_service', () => {
       visibility: 'public',
       withMcp: true,
       org: 'kruzer-platform',
+      approver: 'devjuank',
     });
   });
 
@@ -382,16 +388,33 @@ describe('create_service', () => {
           input: {
             name: 'x-svc',
             description: 'X',
-            parameters: { org: 'someone-else' },
+            parameters: { org: 'someone-else', approver: 'someone' },
             dryRun,
           },
           credentials,
         }),
-      ).rejects.toThrow(/set by .*not by the caller: org/);
+      ).rejects.toThrow(/set by .*not by the caller: org, approver/);
     }
     expect(scaffolder.scaffold).not.toHaveBeenCalled();
     expect(scaffolder.dryRun).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['description', { description: 'Payments\nspec:\n  owner: evil' }],
+    ['a parameter', { parameters: { owner: 'group:platform\r\nx: y' } }],
+  ])(
+    'refuses a line break in %s, dry run included, and touches nothing',
+    async (_where, extra) => {
+      const scaffolder = mockScaffolder();
+      await expect(
+        action(withTemplate(), scaffolder).action({
+          input: { name: 'x-svc', description: 'X', ...extra } as any,
+          credentials,
+        }),
+      ).rejects.toThrow(/Line breaks .* not allowed/);
+      expect(scaffolder.dryRun).not.toHaveBeenCalled();
+    },
+  );
 
   it('creates through the scaffolder task when dryRun is false, and waits for it', async () => {
     const scaffolder = mockScaffolder();
