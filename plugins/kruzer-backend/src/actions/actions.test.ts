@@ -374,6 +374,25 @@ describe('create_service', () => {
     ).rejects.toThrow(/Unknown parameters.*color/);
   });
 
+  it("refuses the template's hidden parameters (e.g. org), dry run included, and touches nothing", async () => {
+    const scaffolder = mockScaffolder();
+    for (const dryRun of [true, false]) {
+      await expect(
+        action(withTemplate(), scaffolder).action({
+          input: {
+            name: 'x-svc',
+            description: 'X',
+            parameters: { org: 'someone-else' },
+            dryRun,
+          },
+          credentials,
+        }),
+      ).rejects.toThrow(/set by .*not by the caller: org/);
+    }
+    expect(scaffolder.scaffold).not.toHaveBeenCalled();
+    expect(scaffolder.dryRun).not.toHaveBeenCalled();
+  });
+
   it('creates through the scaffolder task when dryRun is false, and waits for it', async () => {
     const scaffolder = mockScaffolder();
     scaffolder.getTask
