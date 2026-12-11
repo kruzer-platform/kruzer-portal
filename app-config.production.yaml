@@ -30,8 +30,9 @@ backend:
           - plugin: mcp-actions
           - plugin: kruzer
           - plugin: scaffolder
-      # The agents' sandboxes: read-only tools. No scaffolder, so create_service fails for
-      # them even if a prompt asks for it (phase 2 plan D8).
+      # The agents' sandboxes. Leaving out scaffolder does NOT stop create_service: over
+      # MCP every static token reaches the kruzer action as plugin:mcp-actions. Per-caller
+      # limits come with the MCP gateway (kruzer-platform phase 2 plan D8, amended).
       - type: static
         options:
           token: ${MCP_AGENTS_TOKEN}
