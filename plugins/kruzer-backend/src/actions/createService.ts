@@ -137,6 +137,42 @@ export function createServiceAction(deps: {
           `Unknown parameters for ${templateRef}: ${unknown.join(', ')}`,
         );
       }
+      // Every value is one line of plain text: they are written into the new repo's YAML
+      // files (catalog-info.yaml, mkdocs.yml), where a line break could add keys.
+      const withControl = Object.entries({
+        name: input.name,
+        description: input.description,
+        ...(input.parameters ?? {}),
+      })
+        .filter(
+          ([, v]) =>
+            typeof v === 'string' &&
+            [...v].some(
+              c => c.charCodeAt(0) < 0x20 || c.charCodeAt(0) === 0x7f,
+            ),
+        )
+        .map(([k]) => k);
+      if (withControl.length) {
+        throw new InputError(
+          `Line breaks and control characters are not allowed in: ${withControl.join(
+            ', ',
+          )}`,
+        );
+      }
+      // Hidden parameters are the template's constants (the organization, the approver
+      // who becomes the repo's code owner): a caller never sets them, or it could choose
+      // who approves merges into the new service (kruzer-platform phase 2 plan D8).
+      const hidden = new Set(params.filter(p => p.hidden).map(p => p.name));
+      const fixed = Object.keys(input.parameters ?? {}).filter(k =>
+        hidden.has(k),
+      );
+      if (fixed.length) {
+        throw new InputError(
+          `Parameters set by ${templateRef}, not by the caller: ${fixed.join(
+            ', ',
+          )}`,
+        );
+      }
       const values: JsonObject = {
         ...Object.fromEntries(
           params

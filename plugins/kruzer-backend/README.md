@@ -13,10 +13,12 @@ The **platform MCP** of Kruzer (kruzer-platform plan §8): intent tools register
 
 Only these tools are exposed (`backend.actions.pluginSources: [kruzer]`), with their plain names (`mcpActions.namespacedToolNames: false`). MCP clients authenticate with one of three static tokens (`backend.auth.externalAccess`, kruzer-platform ADR 0011), each revocable alone:
 
-| Token (subject)                     | Who uses it                                            | Tools                                           |
-| ----------------------------------- | ------------------------------------------------------ | ----------------------------------------------- |
-| `mcp-static` (`MCP_TOKEN`)          | Juank's local Claude Code (`make mcp-setup`)           | all                                             |
-| `mcp-agents` (`MCP_AGENTS_TOKEN`)   | the agents' sandboxes                                  | all but `create_service` (no scaffolder access) |
-| `mcp-runtime` (`MCP_RUNTIME_TOKEN`) | the agent runtime, after an approved creation in Slack | all                                             |
+| Token (subject)                     | Who uses it                                            | Tools           |
+| ----------------------------------- | ------------------------------------------------------ | --------------- |
+| `mcp-static` (`MCP_TOKEN`)          | Juank's local Claude Code (`make mcp-setup`)           | all             |
+| `mcp-agents` (`MCP_AGENTS_TOKEN`)   | the agents' sandboxes                                  | all (see below) |
+| `mcp-runtime` (`MCP_RUNTIME_TOKEN`) | the agent runtime, after an approved creation in Slack | all             |
+
+The tokens do not limit which tools a caller can use. Over MCP every static token reaches the `kruzer` actions as `plugin:mcp-actions`, and `create_service` calls the scaffolder as `kruzer`, so a token without `scaffolder` access can still create a service. Per-caller tool limits come with the MCP gateway (kruzer-platform phase 2 plan D8, amended 2026-12-11). Meanwhile `create_service` refuses, for every caller and dry run included, the template's hidden parameters (`org`, `approver`: the template's constants) and any value with a line break or control character (values are written into the new repo's YAML files).
 
 Per-user OAuth comes with Keycloak (phase 4).
