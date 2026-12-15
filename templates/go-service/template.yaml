@@ -31,10 +31,14 @@ spec:
           title: Description
           type: string
           description: One sentence about what it does.
+          # One line: it is written into the repo's YAML files (quoted there too).
+          pattern: '^[^\r\n]+$'
+          maxLength: 200
         owner:
           title: Owner
           type: string
           default: group:platform
+          pattern: '^[^\r\n]+$'
           ui:field: OwnerPicker
           ui:options:
             catalogFilter:
