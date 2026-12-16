@@ -13,6 +13,8 @@ high .gitignore
 high .githooks/*
 high .dockerignore
 high scripts/risk-tier.sh
+# What the verifier trusts to judge every other check (make verify-pr).
+high scripts/verify-pr.sh
 # Auth, external access (the MCP token) and integrations; sign-in and the backend wiring.
 high app-config.production.yaml
 # The base config also applies in production (permission, auth.providers, backend.auth).

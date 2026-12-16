@@ -17,10 +17,19 @@ This repo is the **Backstage app**: its code and configuration, plugins, the ser
 
 ## Before opening a PR
 
-1. Run the **`verifier`** subagent (tsc, lint, tests in the pinned Node container; gitleaks; `make risk-check`). Fix every failure.
-2. Write the diff for the **`reviewer`** (`git diff origin/main...HEAD > .git/review.diff`) and run it. Fix every blocker; fix should-fix items unless there is a reason, and say it.
-3. Open the PR with the template: the risk tier you expect, the reviewer's summary line, and, for high, "what to look at".
-4. After CI: low or medium → `gh pr merge <n> --auto --squash`; high → ask Juank.
+The full flow is the **`open-pr`** skill. Required:
+
+1. **`verifier`** (`make verify-pr`: tsc, lint and tests in the pinned Node container, gitleaks, risk tiers): no `FAIL`.
+2. **`reviewer`** on the diff at `"$(git rev-parse --git-dir)/review.diff"` (works in worktrees): no blockers; should-fix items fixed or answered.
+3. **`security-reviewer`** on the same diff, **only for PRs expected to be `risk:high`** (the verifier prints the tier; `unknown` counts as high): no blockers.
+4. The PR uses the template: expected risk tier, the reviewers' summary lines and, for high, "what to look at".
+
+## Token use
+
+- **Trim command output**: `| tail -n 40`, `| grep -E 'error|FAIL'`, quiet flags (`-q`, `--silent`, `yarn install >/dev/null`). Read only the failing part of a log (`gh run view --log-failed | tail`).
+- **Read large files by ranges**: find the place with `grep -n`, then read those lines (`yarn.lock` and generated files are never read whole).
+- **One session per task or PR**. What the next one needs goes into the repos (`tasks.md`, `plan.md`, a lesson), not the chat.
+- Long, occasional recipes are skills (`.claude/skills/`): `open-pr`, `see-check-fail`. Keep this file short.
 
 ## Knowledge base
 
@@ -34,10 +43,7 @@ Decisions and lessons live in **`kruzer-platform`**, in one place for every repo
 ## Git workflow
 
 - **`main` is protected** (a ruleset applied with `make protect-main REPO=kruzer-portal` from `kruzer-platform`): no direct pushes; changes land through pull requests with CI green.
-- **Who merges, by risk tier** (ADR 0017 in `kruzer-platform`, `docs/decisions/0017-risk-based-pr-approval.md`). The `risk-tier` CI check classifies every PR by the paths it touches (`.github/risk-tiers`, run from `main`; `make risk-check` tests the rules) and labels it `risk:low`, `risk:medium` or `risk:high`; a PR takes the highest tier of its files, and an unlisted path is high.
-  - **low and medium**: once CI is green and the `reviewer` has no blockers, Claude enables auto-merge: `gh pr merge <n> --auto --squash`.
-  - **high** (rules, CI, `app-config*.yaml`, sign-in and who can sign in (`catalog/org.yaml`), the MCP action that creates repos, the templates' security base, `template.yaml`, `Dockerfile` and `go.mod`, dependencies, the Dockerfile, unlisted paths): **never** auto-merge. Ask Juank, who reviews it, adds the label `human-approved` and merges it. **Claude never adds `human-approved`**; it counts only on the commit it was added on (a new push needs a new approval).
-  - This is a trust rule: Claude Code acts with Juank's GitHub identity. Enforcement comes with the agents' own GitHub App (phase 2).
+- **Who merges, by risk tier** (ADR 0017 in `kruzer-platform`): the `risk-tier` CI check labels every PR `risk:low`, `risk:medium` or `risk:high` by the paths it touches (`.github/risk-tiers`; unlisted paths are high; `make risk-check` tests the rules). low and medium: Claude enables auto-merge once CI is green and the reviewers have no blockers. **high: never auto-merge**; Juank reviews, adds `human-approved` and merges. **Claude never adds `human-approved`**: Claude Code acts with Juank's GitHub identity, so this is a trust rule. Details: skill `open-pr`.
 - **One branch and one PR per group of related tasks**. Branch names: `phase-N/<short-topic>`. **Squash merge.**
 - Commits follow Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`).
 - A merge here does not deploy anything: the cluster runs the image tag pinned in `kruzer-platform`. A new image reaches the cluster through a version bump PR there.
@@ -73,4 +79,5 @@ Before considering a task done:
 - The template test passes (once the Go template exists).
 - gitleaks finds nothing.
 - The image builds for both architectures.
+- Every new or changed check was seen failing once for the right reason (skill `see-check-fail`, lesson 0017 in `kruzer-platform`).
 - CI is green on the PR.

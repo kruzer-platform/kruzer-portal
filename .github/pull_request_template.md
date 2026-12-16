@@ -9,15 +9,17 @@
 
 **Reviewer summary**: <!-- paste the reviewer subagent's first line, e.g. "0 blockers, 1 should-fix, 2 nits — …" -->
 
+**Security reviewer summary** (high only): <!-- the security-reviewer subagent's first line -->
+
 **What to look at** (high only): <!-- the files or decisions Juank should read first, and why -->
 
 ## Verification
 
-<!-- verifier: tsc, lint, tests, gitleaks, make risk-check. Template test in CI. What was tested in the browser or the cluster. -->
+<!-- verifier (make verify-pr): its lines. Template test in CI. What was tested in the browser or the cluster. -->
 
 ## Checklist
 
 - [ ] Branched from an up-to-date `origin/main`
-- [ ] `verifier` passed; `reviewer` has no blockers
+- [ ] `verifier` passed; `reviewer` (and `security-reviewer` for high) has no blockers
 - [ ] CI green
 - [ ] Decision or lesson? → link to the ADR or lesson in kruzer-platform (`docs/decisions/`, `docs/lessons/`), or "none":
