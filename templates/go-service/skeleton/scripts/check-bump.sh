@@ -15,6 +15,9 @@ fail() { echo "check-bump: $*" >&2; exit 1; }
 files="$(git diff --name-only "$base" "$head")"
 [ "$files" = "$(printf '%s\n' "${overlays[@]}")" ] \
   || fail "the bump must change exactly ${overlays[*]}; it changes: ${files:-nothing}"
+# Still regular files: the text of a symlink or an executable could look like a good bump.
+modes="$(git diff --raw "$base" "$head" | cut -d' ' -f1,2 | sort -u)"
+[ "$modes" = ":100644 100644" ] || fail "the overlays' file mode must not change (it is $modes)"
 
 # With the newTag values blanked, both versions must be identical (same line, same place).
 blank() { sed -E 's/^([[:space:]]*newTag:).*/\1 <tag>/'; }

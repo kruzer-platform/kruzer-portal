@@ -76,6 +76,7 @@ cp -R deploy/overlays "$work/deploy/"
   edit "$s" "$(tag "$sha")";                            bump only-staging "must change exactly" fail
   edit "$l" "$(tag "$sha")"; edit "$s" "$(tag "$other")"; bump tags-differ "the same newTag" fail
   both latest;                                          bump not-a-sha "40-character commit SHA" fail
+  both "$sha"; chmod +x "$s";                           bump mode-changed "file mode must not change" fail
   for f in "$l" "$s"; do   # each file is checked, not only the first
     both "$sha"; edit "$f" 's#\.\./\.\./base#../../evil#'; bump "extra-line in $f" "only the newTag value may change in $f" fail
     both "$sha"; edit "$f" '/^[[:space:]]*newTag:/d';      bump "tag-removed in $f" "$f must have exactly one newTag" fail

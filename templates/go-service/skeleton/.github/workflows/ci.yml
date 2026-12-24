@@ -67,7 +67,10 @@ jobs:
           case "$HEAD_REF" in deploy/bump-*) bump=true ;; *) bump=false ;; esac
           for l in $LABELS; do [ "$l" = deploy-bump ] && bump=true; done
           if [ "$bump" != true ]; then echo "not a bump PR"; exit 0; fi
-          ./scripts/check-bump.sh "$(git merge-base "$BASE_SHA" "$HEAD_SHA")" "$HEAD_SHA"
+          # main's copy of the script, not the PR's: a commit pushed to the bump could edit it.
+          base="$(git merge-base "$BASE_SHA" "$HEAD_SHA")"
+          git show "$base:scripts/check-bump.sh" >"$RUNNER_TEMP/check-bump.sh"
+          bash "$RUNNER_TEMP/check-bump.sh" "$base" "$HEAD_SHA"
 
   verify:
     name: make verify

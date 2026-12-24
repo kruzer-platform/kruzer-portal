@@ -190,6 +190,7 @@ describe.each(variants)('go-service template (%s)', (variant, values) => {
           OVERLAYS: ci.env.OVERLAYS,
           REPO: 'kruzer-platform/sample-svc',
           GITHUB_OUTPUT: path.join(work, 'output'),
+          RUNNER_TEMP: work,
           ...env,
         },
       }).trim();
@@ -219,6 +220,24 @@ describe.each(variants)('go-service template (%s)', (variant, values) => {
       expect(overlay.images[0].newTag).toBe(sha);
     }
     expect(onlyBump()).toBe('only-bump=true');
+
+    // A bump PR is checked with main's script: one that edits the script is refused.
+    const bumpCheck = () =>
+      run('bash', ['-c', script('bump-check', 'Check a bump PR')], {
+        EVENT: 'pull_request',
+        HEAD_REF: branch,
+        BASE_SHA: sha,
+        HEAD_SHA: git('rev-parse', 'HEAD'),
+        LABELS: 'deploy-bump',
+      });
+    expect(bumpCheck()).toContain('only newTag changed');
+    fs.writeFileSync(
+      path.join(repo, 'scripts/check-bump.sh'),
+      '#!/bin/sh\nexit 0\n',
+    );
+    git('commit', '-qam', 'a bump that disarms its own check');
+    expect(bumpCheck).toThrow('the bump must change exactly');
+    git('reset', '-q', '--hard', 'HEAD^');
 
     // Anything other than exactly both overlays is not a bump.
     fs.appendFileSync(path.join(repo, overlays[0]), '# edited\n');
