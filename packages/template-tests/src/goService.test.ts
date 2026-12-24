@@ -10,6 +10,7 @@ import { ConfigReader } from '@backstage/config';
 import { ScmIntegrations } from '@backstage/integration';
 import { createFetchTemplateAction } from '@backstage/plugin-scaffolder-backend';
 import { createMockActionContext } from '@backstage/plugin-scaffolder-node-test-utils';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -40,6 +41,12 @@ const variants: Array<[string, Record<string, unknown>]> = [
 const outRoot =
   process.env.TEMPLATE_RENDER_DIR ??
   fs.mkdtempSync(path.join(os.tmpdir(), 'go-service-'));
+
+// The dev environments' overlays: a bump sets the same tag in all of them.
+const overlays = [
+  'deploy/overlays/local/kustomization.yaml',
+  'deploy/overlays/staging/kustomization.yaml',
+];
 
 const listFiles = (dir: string, base = dir): string[] =>
   fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => {
@@ -101,6 +108,7 @@ describe.each(variants)('go-service template (%s)', (variant, values) => {
       'cmd/server/main.go',
       'deploy/base/kustomization.yaml',
       'deploy/overlays/local/kustomization.yaml',
+      'deploy/overlays/staging/kustomization.yaml',
     ]) {
       expect(files).toContain(f);
     }
@@ -147,8 +155,81 @@ describe.each(variants)('go-service template (%s)', (variant, values) => {
     for (const f of files.filter(name => name.startsWith('deploy/base/'))) {
       expect(fs.readFileSync(path.join(out, f), 'utf8')).not.toMatch(/newTag/);
     }
-    expect(files.filter(f => f.startsWith('deploy/overlays/'))).toEqual([
-      'deploy/overlays/local/kustomization.yaml',
-    ]);
+    expect(files.filter(f => f.startsWith('deploy/overlays/')).sort()).toEqual(
+      overlays,
+    );
+  });
+
+  // Runs the CI's own scripts: if its two steps disagree on what a bump is, every merged
+  // bump builds a new image and opens another bump PR, forever.
+  it('opens a bump of both dev overlays, and merging it opens no other', () => {
+    const work = fs.mkdtempSync(path.join(os.tmpdir(), 'go-service-bump-'));
+    const repo = path.join(work, 'repo');
+    fs.cpSync(out, repo, { recursive: true });
+    fs.mkdirSync(path.join(work, 'bin'));
+    // gh does nothing here: the test is about the commit the job pushes.
+    fs.writeFileSync(path.join(work, 'bin/gh'), '#!/bin/sh\nexit 0\n', {
+      mode: 0o755,
+    });
+
+    const ci = YAML.parse(
+      fs.readFileSync(path.join(out, '.github/workflows/ci.yml'), 'utf8'),
+    );
+    const script = (job: string, name: string): string =>
+      ci.jobs[job].steps
+        .find((s: { name?: string }) => s.name === name)
+        .run.replaceAll('${{ github.event_name }}', 'push');
+    const run = (cmd: string, args: string[], env = {}) =>
+      execFileSync(cmd, args, {
+        cwd: repo,
+        encoding: 'utf8',
+        stdio: 'pipe',
+        env: {
+          ...process.env,
+          PATH: `${path.join(work, 'bin')}:${process.env.PATH}`,
+          OVERLAYS: ci.env.OVERLAYS,
+          REPO: 'kruzer-platform/sample-svc',
+          GITHUB_OUTPUT: path.join(work, 'output'),
+          ...env,
+        },
+      }).trim();
+    const git = (...args: string[]) =>
+      run('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args]);
+    const onlyBump = () =>
+      run('bash', ['-c', script('image', 'Is this push only a merged bump?')]);
+
+    git('init', '-q', '--bare', '../origin.git');
+    git('init', '-q', '-b', 'main');
+    git('remote', 'add', 'origin', '../origin.git');
+    git('add', '-A');
+    git('commit', '-qm', 'base');
+    const sha = git('rev-parse', 'HEAD');
+    expect(onlyBump()).toBe('only-bump=false');
+
+    run('bash', ['-c', script('bump', 'Open the bump PR')], {
+      GITHUB_SHA: sha,
+    });
+    const branch = `deploy/bump-${sha.slice(0, 7)}`;
+    expect(git('ls-remote', '--heads', 'origin', branch)).not.toBe('');
+    expect(git('diff', '--name-only', sha, branch).split('\n')).toEqual(
+      overlays,
+    );
+    for (const f of overlays) {
+      const overlay = YAML.parse(git('show', `${branch}:${f}`));
+      expect(overlay.images[0].newTag).toBe(sha);
+    }
+    expect(onlyBump()).toBe('only-bump=true');
+
+    // Anything other than exactly both overlays is not a bump.
+    fs.appendFileSync(path.join(repo, overlays[0]), '# edited\n');
+    git('commit', '-qam', 'one overlay');
+    expect(onlyBump()).toBe('only-bump=false');
+    for (const f of [...overlays, 'README.md']) {
+      fs.appendFileSync(path.join(repo, f), '# edited\n');
+    }
+    git('commit', '-qam', 'both overlays and another file');
+    expect(onlyBump()).toBe('only-bump=false');
+
+    fs.rmSync(work, { recursive: true, force: true });
   });
 });

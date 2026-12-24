@@ -1,0 +1,9 @@
+# Environment "staging" (the platform's GKE cluster). CI sets newTag to the commit it just
+# built, the same one as in deploy/overlays/local; do not edit it by hand (see AGENTS.md).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+images:
+  - name: ghcr.io/${{ values.org }}/${{ values.name }}
+    newTag: initial
