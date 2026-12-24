@@ -1,6 +1,7 @@
 # Checks every PR and every push to main. On main it also publishes the image and opens a
-# bump PR that points the local overlay to it: once the code owner approves it, it merges
-# itself and Argo CD deploys it (kruzer-platform ADR 0018). Nothing pushes to main.
+# bump PR that points the dev overlays (local and staging) to it: once the code owner
+# approves it, it merges itself and Argo CD deploys it (kruzer-platform ADR 0018). Nothing
+# pushes to main.
 # GitHub-hosted runners only; pull_request_target is forbidden. Actions pinned by SHA,
 # tools pinned by version and checksum.
 name: ci
@@ -22,6 +23,9 @@ env:
   GITLEAKS_VERSION: 8.30.1
   GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
   IMAGE: ghcr.io/${{ github.repository }}
+  # The dev overlays: a bump sets the same tag in all of them (scripts/check-bump.sh has its
+  # own list). In git's order (sorted by path).
+  OVERLAYS: deploy/overlays/local/kustomization.yaml deploy/overlays/staging/kustomization.yaml
 
 jobs:
   gitleaks:
@@ -63,7 +67,10 @@ jobs:
           case "$HEAD_REF" in deploy/bump-*) bump=true ;; *) bump=false ;; esac
           for l in $LABELS; do [ "$l" = deploy-bump ] && bump=true; done
           if [ "$bump" != true ]; then echo "not a bump PR"; exit 0; fi
-          ./scripts/check-bump.sh "$(git merge-base "$BASE_SHA" "$HEAD_SHA")" "$HEAD_SHA"
+          # main's copy of the script, not the PR's: a commit pushed to the bump could edit it.
+          base="$(git merge-base "$BASE_SHA" "$HEAD_SHA")"
+          git show "$base:scripts/check-bump.sh" >"$RUNNER_TEMP/check-bump.sh"
+          bash "$RUNNER_TEMP/check-bump.sh" "$base" "$HEAD_SHA"
 
   verify:
     name: make verify
@@ -90,14 +97,14 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      # A merged bump changes only the overlay: no new image and no new bump, or every
-      # approved bump would open another one.
+      # A merged bump changes exactly the dev overlays: no new image and no new bump, or
+      # every approved bump would open another one.
       - name: Is this push only a merged bump?
         id: what
         run: |
           only=false
           if [ "${{ github.event_name }}" = push ] && git rev-parse -q --verify HEAD^ >/dev/null \
-            && [ "$(git diff --name-only HEAD^ HEAD)" = deploy/overlays/local/kustomization.yaml ]; then
+            && [ "$(git diff --name-only HEAD^ HEAD)" = "$(tr ' ' '\n' <<<"$OVERLAYS")" ]; then
             only=true
           fi
           echo "only-bump=$only" | tee -a "$GITHUB_OUTPUT"
@@ -134,7 +141,7 @@ jobs:
           echo "results: $RESULTS"
           for r in $RESULTS; do [ "$r" = success ] || exit 1; done
 
-  # main only: a PR that points the local overlay to the image just pushed. GitHub does not
+  # main only: a PR that points the dev overlays to the image just pushed. GitHub does not
   # run workflows for PRs opened with GITHUB_TOKEN, so this job checks the PR itself (only
   # newTag changes) and posts its "ci" status; the code owner's approval merges it.
   bump:
@@ -155,22 +162,25 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          file=deploy/overlays/local/kustomization.yaml
+          read -ra overlays <<<"$OVERLAYS"
           branch="deploy/bump-${GITHUB_SHA::7}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
-          sed -i -E "s/^(\s*newTag:).*/\1 ${GITHUB_SHA}/" "$file"
-          git add "$file"
-          git commit -m "chore(deploy): local runs ${GITHUB_SHA::7}"
+          for file in "${overlays[@]}"; do
+            sed -i.bak -E "s/^([[:space:]]*newTag:).*/\1 ${GITHUB_SHA}/" "$file"
+            rm "$file.bak"
+          done
+          git add "${overlays[@]}"
+          git commit -m "chore(deploy): local and staging run ${GITHUB_SHA::7}"
           ./scripts/check-bump.sh "$GITHUB_SHA" HEAD
           git push origin "$branch"
           head="$(git rev-parse HEAD)"
           gh label create deploy-bump --repo "$REPO" --color 1d76db --force \
             --description "The CI's image tag bump: merges on the code owner's approval" >/dev/null
           url="$(gh pr create --repo "$REPO" --base main --head "$branch" --label deploy-bump \
-            --title "chore(deploy): local runs ${GITHUB_SHA::7}" \
-            --body "Points the local overlay to the image built from ${GITHUB_SHA}. Only \`newTag\` changes (checked by \`scripts/check-bump.sh\`). Approve it to deploy.")"
+            --title "chore(deploy): local and staging run ${GITHUB_SHA::7}" \
+            --body "Points the local and staging overlays to the image built from ${GITHUB_SHA}. Only \`newTag\` changes (checked by \`scripts/check-bump.sh\`). Approve it to deploy.")"
           gh api -X POST "repos/$REPO/statuses/$head" -f state=success -f context=ci \
             -f description="bump: only newTag changed" >/dev/null
           gh pr merge "$url" --auto --squash

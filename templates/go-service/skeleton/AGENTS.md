@@ -41,9 +41,9 @@ catalog-info.yaml    the service in the portal's catalog
 
 ## Deployment
 
-- A merge to `main` makes CI build and push `ghcr.io/${{ values.org }}/${{ values.name }}:<commit SHA>` (amd64 + arm64) and open a **bump PR** (label `deploy-bump`) that sets that tag in `deploy/overlays/local/kustomization.yaml`; `scripts/check-bump.sh` makes sure it changes nothing else. Once the code owner approves it, it merges itself and Argo CD deploys it within minutes. **Never edit `newTag` by hand**, never push to a `deploy/bump-*` branch, and never re-run an old CI run of `main` (it would open a bump to an older image).
+- A merge to `main` makes CI build and push `ghcr.io/${{ values.org }}/${{ values.name }}:<commit SHA>` (amd64 + arm64) and open a **bump PR** (label `deploy-bump`) that sets that same tag in both dev overlays, `deploy/overlays/local/kustomization.yaml` and `deploy/overlays/staging/kustomization.yaml`; `scripts/check-bump.sh` makes sure it changes both and nothing else. Once the code owner approves it, it merges itself and Argo CD deploys it within minutes. **Never edit `newTag` by hand**, never push to a `deploy/bump-*` branch, and never re-run an old CI run of `main` (it would open a bump to an older image).
 - `deploy/base` holds everything that does not depend on the environment and **never an image tag**. The namespace and the Ingress host are set by the platform.
-- **Another environment** (for example `prod`) is a new overlay, `deploy/overlays/prod/`, with `resources: [../../base]` and its own `newTag`. Promoting a version is a PR that sets there a SHA already running in `local`: the same image, never rebuilt. A PR to `prod` needs a human's approval.
+- **Another environment** (for example `prod`) is a new overlay, `deploy/overlays/prod/`, with `resources: [../../base]` and its own `newTag`. Promoting a version is a PR that sets there a SHA already running in the dev environments (`local`, `staging`): the same image, never rebuilt. A PR to `prod` needs a human's approval.
 - The pod is hardened (non-root, read-only root filesystem, no capabilities, no Kubernetes API token, resource limits). Keep it that way: if something needs to write, use an `emptyDir` volume.
 
 ## Security rules (mandatory)
