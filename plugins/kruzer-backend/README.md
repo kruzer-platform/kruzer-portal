@@ -28,7 +28,7 @@ There are two MCP servers (`mcpActions` in `app-config.yaml`):
 
 `agents` is an allowlist, applied to calls as well as to the listing: a new tool is not there until it is added (`src/mcpServers.test.ts` checks both servers with the real config).
 
-The tokens do not limit which tools a caller can use, nor which server. Over MCP every static token reaches the `kruzer` actions as `plugin:mcp-actions`, and `create_service` calls the scaffolder as `kruzer`, so a token without `scaffolder` access can still create a service through the default server. What keeps the sandboxes on `agents` is their network policy, in kruzer-platform (phase 2 plan D18, task T10a); until it allows only that path, `create_service` is not closed for them. Different tools for each agent come with the MCP gateway.
+The tokens do not limit which tools a caller can use, nor which server. Over MCP every static token reaches the `kruzer` actions as `plugin:mcp-actions`, and `create_service` calls the scaffolder as `kruzer`, so a token without `scaffolder` access can still create a service through the default server, or through the plugin's own actions API (`/api/kruzer/.backstage/actions/`), which no MCP filter covers. What keeps the sandboxes on `agents` is their network policy, in kruzer-platform (phase 2 plan D18, task T10a); until it allows only that path, `create_service` is not closed for them. Different tools for each agent come with the MCP gateway.
 
 `create_service` refuses, for every caller and dry run included, the template's hidden parameters (`org`, `approver`: the template's constants) and any value with a line break or control character (values are written into the new repo's YAML files).
 
