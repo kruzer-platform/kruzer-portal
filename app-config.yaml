@@ -173,3 +173,25 @@ mcpActions:
     dryRun is false: show the dry run to the user and create only after they confirm.
     After creating, check the deployment with get_deploy_status.
   namespacedToolNames: false
+  # Named subsets of the tools, each at /api/mcp-actions/v1/<key>. The default server above
+  # is always served, with every tool: a subset only limits callers that reach nothing else.
+  servers:
+    # The agents' sandboxes (kruzer-platform phase 2 plan D18): read-only tools. An allowlist,
+    # for listing and for calling: a new tool is not here until it is added. Keep an id in
+    # every rule: without rules, or with a rule without an id, the plugin serves every tool.
+    agents:
+      name: kruzer-agents
+      description: >-
+        Read-only tools of the Kruzer platform for its agents: find services and their
+        repo, owner, docs and deploy status; list the templates; search ADRs, lessons and
+        docs.
+      instructions: >-
+        Use find_service before acting on a service, and search_knowledge to check whether a
+        problem or a decision is already written down.
+      filter:
+        include:
+          - id: kruzer:find_service
+          - id: kruzer:get_service_docs
+          - id: kruzer:get_deploy_status
+          - id: kruzer:list_templates
+          - id: kruzer:search_knowledge

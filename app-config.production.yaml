@@ -31,8 +31,11 @@ backend:
           - plugin: kruzer
           - plugin: scaffolder
       # The agents' sandboxes. Leaving out scaffolder does NOT stop create_service: over
-      # MCP every static token reaches the kruzer action as plugin:mcp-actions. Per-caller
-      # limits come with the MCP gateway (kruzer-platform phase 2 plan D8, amended).
+      # MCP every static token reaches the kruzer action as plugin:mcp-actions. The MCP
+      # server "agents" (mcpActions.servers in app-config.yaml) does not offer it, but this
+      # token also opens the default server, which does. So create_service is closed for the
+      # sandboxes only once their network policy allows nothing but
+      # /api/mcp-actions/v1/agents on the portal (kruzer-platform phase 2 plan D18, T10a).
       - type: static
         options:
           token: ${MCP_AGENTS_TOKEN}
